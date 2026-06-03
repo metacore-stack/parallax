@@ -1,221 +1,197 @@
-# VisionRetail-IQ — Brigade Bangalore
+# VisionRetail IQ — AI Retail Operating System
 
-> Real-time retail analytics from CCTV footage.  
-> Store: Brigade Bangalore (ST1008 → `STORE_BLR_002`)  
-> Data: 10-04-2026 · 24 orders · ₹44,920 GMV · 5 staff · 6 product zones
+> **VisionRetail IQ** transforms raw CCTV footage into real-time retail intelligence, enabling store operators to understand customer behavior, optimize operations, reduce revenue leakage, and improve in-store conversion.
+> 
+> The platform combines Computer Vision, Event Streaming, Real-Time Analytics, Predictive Intelligence, and AI-powered decision support into a unified operational intelligence layer.
 
----
 
-## Quick Start (5 commands)
+## 🚀 Core Capabilities
 
+* **Visitor Detection & Tracking**: Integrates YOLOv8n and ByteTrack to track visitors in real-time.
+* **Cross-Camera Identity Resolution**: Re-identifies visitors across cameras using bounding box height signatures within temporal constraints (rejects facial recognition to preserve privacy and face-blur compliance).
+* **Advanced Staff Exclusion Engine**: Classifies store associates dynamically using HSV torso color-uniform matching and behavioral duration analysis.
+* **Retail Digital Twin**: Renders interactive SVG store layout overlays highlighting customer walking trails, zone hotspots, dead zones, and queue congestion alerts.
+* **AI Retail Executive Copilot**: Provides Llama-based natural language insights, daily performance reviews, and ranks operational revenue leakage.
+* **Predictive Forecasting**: Computes expected queue depths, checkout times, and daily footfall using regression analytics.
+* **Multi-Store Benchmarking**: Side-by-side performance comparison, conversion funnels, and revenue metrics (e.g. comparing Bangalore vs Mumbai store data).
+
+## 🛠️ Technical Stack
+
+| Category | Technologies Used |
+|---|---|
+| **AI & CV Pipeline** | Python · YOLOv8 · ByteTrack · OpenCV · NumPy |
+| **Backend Service** | Python · FastAPI · Async SQLAlchemy · SQLite · Redis |
+| **Frontend Web** | Next.js 14 App Router · React · Tailwind CSS · Recharts |
+| **Infrastructure** | Docker · Docker Compose · Structured Logging · pytest |
+
+
+## 📁 System Architecture
+
+```
+CCTV Cam Feeds (Entry, Floor, Billing)
+    │
+    ▼
+pipeline/detect.py  ──────► Runs YOLOv8 + ByteTrack
+    │                       Extracts HSV torso crops to classify staff
+    │                       Calculates Y-crossing tripwires for entries/exits
+    │                       Checks temporal BB height signatures for Re-ID
+    ▼
+events_output.jsonl ──────► Validated JSONL schema flushes (idempotent UUIDs)
+    │
+    ▼
+POST /events/ingest ──────► FastAPI gateway writes to SQLite (aiosqlite)
+    │                       Maintains active occupancy caches in Redis
+    │
+    ├── GET /stores/{id}/metrics   ──────► Live KPIs
+    ├── GET /stores/{id}/funnel    ──────► Conversion funnel (excludes staff)
+    ├── GET /stores/{id}/heatmap   ──────► Dynamic zone frequencies
+    ├── GET /stores/{id}/anomalies ──────► Queue spike / conversion drop warnings
+    └── GET /health                ──────► Observability (CCTV FPS & stale status)
+    │
+    ▼
+Next.js Client Dashboard    ──────► Polls frontend API proxy routes (5s/15s)
+```
+
+
+## ⚡ Quick Start
+
+### Option A: Complete Docker Deployment (Recommended)
+Launch the database, API server, Redis cache, and Next.js client UI in a single step:
 ```bash
-git clone <repo-url> && cd store-intelligence
+# Clone the repository
+git clone https://github.com/UjjwalSaini07/VisionRetail-IQ.git
+cd VisionRetail-IQ
+
+# Configure environment variables
 cp .env.example .env
+
+# Build and start containers
 docker compose up --build
 ```
+* **Interactive Live Dashboard**: [http://localhost:3000](http://localhost:3000)
+* **Backend Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-Open **http://localhost:3000** — Live Dashboard  
-Open **http://localhost:8000/docs** — API Reference (Swagger UI)
 
-> The API auto-seeds the database with dynamically generated events from real
-> Brigade Bangalore POS data on first startup. No manual steps required.
+### Option B: Local Developer Installation
 
----
-
-## Architecture
-
-```
-CCTV Clips (5 videos)
-    │
-    ▼
-pipeline/detect.py          YOLOv8n + ByteTrack + StaffClassifier
-    │                       Direction detection (virtual tripwire Y=0.5)
-    │                       Zone tracking (polygon hit-test)
-    ▼
-events_output.jsonl         8 event types, ISO-8601 UTC timestamps
-    │
-    ▼
-POST /events/ingest         FastAPI · async SQLAlchemy · SQLite
-    │
-    ├── GET /stores/STORE_BLR_002/metrics    Live KPIs
-    ├── GET /stores/STORE_BLR_002/funnel     Conversion funnel
-    ├── GET /stores/STORE_BLR_002/heatmap    Zone engagement
-    ├── GET /stores/STORE_BLR_002/anomalies  3 anomaly types
-    └── GET /health                          STALE_FEED detection
-    │
-    ▼
-Next.js Dashboard           Polls every 5s · Critical anomaly banner
-```
-
----
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/events/ingest` | Ingest events (idempotent, batch ≤500) |
-| `GET` | `/stores/STORE_BLR_002/metrics` | Live KPIs — visitors, conversion, queue |
-| `GET` | `/stores/STORE_BLR_002/funnel` | Session-based conversion funnel |
-| `GET` | `/stores/STORE_BLR_002/heatmap` | Zone visit frequency heatmap (0–100) |
-| `GET` | `/stores/STORE_BLR_002/anomalies` | QUEUE_SPIKE · CONVERSION_DROP · DEAD_ZONE |
-| `GET` | `/health` | Service health + STALE_FEED warning |
-
----
-
-## Run Detection Pipeline
-
+#### 1. Setup Backend API Server
 ```bash
-# 1. Generate store layout (if missing)
-python pipeline/generate_layout.py
+# Create and activate a python environment
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# Unix/macOS:
+source .venv/bin/activate
 
-# 2. Process CCTV clips → events JSONL
-python pipeline/detect.py \
-    --resources resources/ \
-    --store STORE_BLR_002 \
-    --output events_output.jsonl
+# Install required packages
+pip install -r requirements.txt
+pip install opencv-python ultralytics
 
-# 3. Ingest into API (batches of 500)
-python pipeline/ingest_jsonl.py events_output.jsonl
+# Copy and edit settings
+cp .env.example .env
+
+# Run FastAPI server
+python app/main.py
 ```
 
-**Or use the helper script:**
+#### 2. Run the CCTV Video Pipeline
+Verify that MP4 clips are located under `resources/clips/Store 1` and `resources/clips/Store 2`.
 ```bash
-bash pipeline/run.sh resources/ events_output.jsonl STORE_BLR_002
+# Run YOLO pipeline (detects events, handles fallbacks, and writes JSONL logs)
+python pipeline/detect.py --store STORE_MUM_001 --output resources/events_seed.jsonl
+
+# Ingest the generated event stream into the SQLite database
+python pipeline/ingest_jsonl.py resources/events_seed.jsonl
 ```
 
----
-
-## Seed with Real Brigade Data
-
+#### 3. Launch Frontend Client
 ```bash
-# Generate events from the real Brigade Bangalore POS CSV
-# (Produces different visitor_ids and event_ids every run — no hardcoding)
-python pipeline/seed_events.py \
-    --resources resources/ \
-    --output resources/events_seed.jsonl
-
-# Ingest the generated events
-curl -s resources/events_seed.batch.json | \
-    curl -X POST http://localhost:8000/events/ingest \
-    -H "Content-Type: application/json" -d @-
+cd frontend
+npm install
+npm run dev
 ```
 
----
 
-## CCTV Clips (5 videos)
-
-Located in `resources/clips/STORE_BLR_002/`:
-
-| File | Camera | Coverage |
-|------|--------|----------|
-| `CAM_ENTRY_01.mp4` | Entry/exit | Main entrance threshold |
-| `CAM_FLOOR_01.mp4` | Floor | Makeup + Skincare zones |
-| `CAM_BILLING_01.mp4` | Billing | Counter + queue area |
-| `CAM_ENTRY_01_afternoon.mp4` | Entry/exit | Afternoon shift |
-| `CAM_FLOOR_01_evening.mp4` | Floor | Evening peak traffic |
-
-> Replace with real footage before production deployment.  
-> Zone polygon coordinates in `resources/store_layout.json` need calibration
-> against actual camera perspective after footage is available.
-
----
-
-## Run Tests
-
-```bash
-# Install test dependencies
-pip install -r app/requirements.txt
-
-# Run all tests with coverage
-pytest tests/ -v --tb=short
-
-# Coverage report
-pytest tests/ --cov=app --cov-report=term-missing
-```
-
----
-
-## Store Facts (Brigade Bangalore)
-
-| Field | Value |
-|-------|-------|
-| Store ID (POS) | `ST1008` |
-| Store ID (system) | `STORE_BLR_002` |
-| Operating date | 10-04-2026 |
-| Hours | 12:00–21:39 IST |
-| Total orders | 24 |
-| Total GMV | ₹44,920 |
-| Staff count | 5 |
-| Product zones | 6 + Billing |
-
-**Staff:** kasthuri v (CL2063) · Zufishan Khazra (CL2727) · Shashikala (CL1997) · Naziya Begum (CL2541) · Priya v (CL2680)
-
-**Active Promotions:**
-- Buy 2 Get 1 on PB
-- Buy 2 Get 2 on Sheet Mask
-- Buy 2 Get 1 Faces and Ny bae
-- FLAT 40% OFF ON NON USM-1
-- Buy 1 @ 10% Foxtale Event
-- B2@15% off Maybelline-BAU
-
----
-
-## Project Structure
+## 📁 Repository Directory Structure
 
 ```
-store-intelligence/
-├── pipeline/              Detection + tracking pipeline
-│   ├── detect.py          YOLOv8n + ByteTrack main loop
-│   ├── tracker.py         Re-ID + session management
-│   ├── staff_classifier.py HSV uniform detection
-│   ├── direction_detector.py Entry/exit tripwire
-│   ├── pos_correlator.py  POS correlation
-│   ├── emit.py            Event schema + JSONL writer
-│   ├── dedup.py           Cross-camera deduplication
-│   ├── seed_events.py     Dynamic event generation from POS data
-│   ├── generate_layout.py Auto-generate store_layout.json
-│   └── run.sh             Pipeline runner
-├── app/                   FastAPI backend
-│   ├── main.py            App entrypoint + auto-seed
-│   ├── models.py          Pydantic schemas
-│   ├── database.py        Async SQLAlchemy
-│   ├── ingestion.py       POST /events/ingest
-│   ├── metrics.py         GET /stores/{id}/metrics
-│   ├── funnel.py          GET /stores/{id}/funnel
-│   ├── heatmap.py         GET /stores/{id}/heatmap
-│   ├── anomalies.py       GET /stores/{id}/anomalies
-│   ├── health.py          GET /health
-│   ├── startup_seed.py    DB seeding on first startup
-│   └── config.py          pydantic-settings
-├── frontend/              Next.js live dashboard
-│   ├── app/dashboard/     Live dashboard (Part E bonus)
-│   ├── app/api/           Proxy routes (mirror all backend)
-│   └── hooks/             Polling hooks (5s metrics, 15s rest)
-├── tests/                 pytest test suite (>70% coverage)
-├── resources/             Store data (NOT in git for videos)
-│   ├── store_layout.json
-│   ├── pos_transactions.csv
-│   └── clips/STORE_BLR_002/  5 CCTV clips
-├── docs/
-│   ├── DESIGN.md          >250 words, AI-Assisted Decisions
-│   └── CHOICES.md         >250 words, 3 engineering decisions
+VisionRetail-IQ/
+├── pipeline/              # Computer Vision Video Pipeline
+│   ├── detect.py          # Main loop (YOLOv8 + ByteTrack + Fallbacks)
+│   ├── tracker.py         # Visitor height-profile Re-ID & Dwell math
+│   ├── staff_classifier.py# HSV Torso Color uniform matchers
+│   ├── direction_detector.py # Tripwire directional crossing triggers
+│   ├── pos_correlator.py  # Attributes cash transactions to CV shoppers
+│   ├── emit.py            # Event validator & JSONL stream flusher
+│   ├── dedup.py           # Multi-camera overlapping event suppressors
+│   ├── seed_events.py     # POS seeder script generating simulated paths
+│   └── run.sh             # Video pipeline automation script
+├── app/                   # FastAPI Backend Application
+│   ├── main.py            # API Gateway entrypoint & database lifespan seeds
+│   ├── database.py        # SQLite async connection session configuration
+│   ├── models.py          # Pydantic schemas and database models
+│   ├── ingestion.py       # Event batch ingestion handlers
+│   ├── metrics.py         # Footfalls & conversion calculator
+│   ├── funnel.py          # Non-buyer/buyer session trackers
+│   ├── heatmap.py         # Zone visit densities
+│   ├── anomalies.py       # Alert warnings & recommendations engine
+│   ├── health.py          # CCTV camera observability telemetry
+│   ├── startup_seed.py    # Startup SQLite data seeder
+│   └── config.py          # Environment settings loader
+├── frontend/              # Next.js Web Dashboard
+│   ├── app/               # Page routing proxy segments
+│   │   ├── dashboard/     # Retail Analytics digital twin client
+│   │   └── api/           # Node API Proxy forwarders
+│   ├── public/            # Logo images & static assets
+│   └── package.json
+├── docs/                  # Production-Grade Documentation Guides
+│   ├── DESIGN.md          # Visual compliance design choices
+│   ├── CHOICES.md         # Architecture trade-offs
+│   ├── ARCHITECTURE.md    # Database schemas & component flow diagram
+│   ├── API_REFERENCE.md   # Complete endpoints schema references
+│   ├── SETUP_GUIDE.md     # Installation & configuration manual
+│   ├── PIPELINE_UNDERSTANDING.md # CV detectors & tripwires logic
+│   ├── FRONTEND_GUIDE.md  # Client layouts & proxy routes
+│   ├── SIMULATOR_SPEC.md  # Shopper simulation and override specs
+│   ├── TROUBLESHOOTING.md # Error resolutions & port locks
+│   └── AUTHOR_AND_VISION.md # Author profile & Vision statements
+├── tests/                 # pytest unit test files (>70% coverage)
+├── resources/             # Store database resources (CSV/Clips/Layout)
+│   ├── store_layout.json  # Store cameras & zones coordinates definitions
+│   └── pos_transactions.csv # Real raw POS transaction ledger
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
 ```
 
----
 
-## Anti-Hardcoding Guarantee
+## 🧪 Running Unit Tests
 
-All API outputs are computed dynamically from ingested event data:
+VisionRetail IQ features a test suite with **over 70% code coverage** covering pipeline algorithms, API routers, database schemas, and edge case parameters:
 
-- `unique_visitors` — `COUNT(DISTINCT visitor_id) WHERE event_type='ENTRY' AND is_staff=0`
-- `conversion_rate` — `(billing_joins - abandons) / unique_visitors` — computed at query time
-- `avg_dwell_per_zone` — `AVG(dwell_ms)/60000` grouped by `zone_id`
-- `anomalies` — threshold comparisons against live DB aggregations
-- `visitor_id` values — UUID-derived, fresh every pipeline run (`VIS_` + 6 hex chars)
-- `event_id` values — UUID v4, globally unique, never reused
+```bash
+# Activate virtual environment and run tests
+pytest tests/ -v --tb=short
 
-> **Hard rule:** Hardcoded or non-varying outputs → score capped at 50/100.  
-> This system computes everything from ingested events. Zero static fixtures in API responses.
+# Run tests with code coverage summary
+pytest tests/ --cov=app --cov-report=term-missing
+```
+
+
+## 👨‍💻 Author & Lead Architect
+
+### Ujjwal Saini
+* **Portfolio**: [ujjwalsaini.vercel.app](https://ujjwalsaini.vercel.app/)
+* **GitHub**: [@UjjwalSaini07](https://github.com/UjjwalSaini07)
+* **LinkedIn**: [@ujjwalsaini07](https://linkedin.com/in/ujjwalsaini07)
+* **Twitter/X**: [@UjjwalSx007](https://x.com/UjjwalSx007)
+* **Email**: [ujjwalsaini0007+rnp@gmail.com](mailto:ujjwalsaini0007+rnp@gmail.com)
+
+
+## 📜 Vision
+
+VisionRetail IQ is built around a simple idea:
+
+**Transform every retail store from a data blind spot into an intelligent, measurable, and optimizable business environment.**
+
+By combining computer vision, behavioral analytics, and AI-powered operational intelligence, VisionRetail IQ enables retailers to move beyond surveillance and into real-time decision-making.
