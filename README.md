@@ -4,6 +4,7 @@
 > 
 > The platform combines Computer Vision, Event Streaming, Real-Time Analytics, Predictive Intelligence, and AI-powered decision support into a unified operational intelligence layer.
 
+<img width="1536" height="1024" alt="0bdfd5c4-f22c-4b53-aa60-aa5a4f1b2ddb" src="https://github.com/user-attachments/assets/7d4491a2-2560-4f79-a992-8159ac790e7c" />
 
 ## 🚀 Core Capabilities
 
