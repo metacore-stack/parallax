@@ -35,15 +35,18 @@ async def _seed_if_empty():
             count = result.scalar() or 0
 
         if count == 0:
-            logger.info("Database empty — seeding with Brigade Bangalore events")
+            logger.info("Database empty — seeding with Store 1 and Store 2 events")
             from startup_seed import generate_seed_events
             
-            # Generate events for historical date
-            hist_events = generate_seed_events(date(2026, 4, 10))
-            # Generate events for today
-            today_events = generate_seed_events(date.today())
+            # Generate events for Store 1 (Brigade Bangalore)
+            hist_events_blr = generate_seed_events(date(2026, 4, 10), "STORE_BLR_002")
+            today_events_blr = generate_seed_events(date.today(), "STORE_BLR_002")
             
-            events = hist_events + today_events
+            # Generate events for Store 2 (Colaba Mumbai)
+            hist_events_mum = generate_seed_events(date(2026, 4, 10), "STORE_MUM_001")
+            today_events_mum = generate_seed_events(date.today(), "STORE_MUM_001")
+            
+            events = hist_events_blr + today_events_blr + hist_events_mum + today_events_mum
             if not events:
                 logger.warning("No seed events generated — POS data may be missing")
                 return
