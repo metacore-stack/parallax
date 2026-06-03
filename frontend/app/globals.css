@@ -163,6 +163,24 @@ h1, h2, h3, h4 {
   stroke-width: 2.5px !important;
 }
 
+.map-zone-congested {
+  animation: pulse-border-red 1.2s infinite ease-in-out !important;
+  stroke: var(--accent-rose) !important;
+  stroke-width: 3px !important;
+}
+
+.map-zone-hotspot {
+  stroke: var(--accent-amber) !important;
+  stroke-width: 2.5px !important;
+  filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.6)) !important;
+}
+
+.map-zone-dead {
+  fill: #374151 !important;
+  fill-opacity: 0.25 !important;
+  stroke: rgba(156, 163, 175, 0.2) !important;
+}
+
 /* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

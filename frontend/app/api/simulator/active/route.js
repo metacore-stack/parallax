@@ -1,9 +1,12 @@
 const getBackend = () => process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'http://api:8000';
 
-export async function GET() {
+export async function GET(request) {
   const BACKEND = getBackend();
   try {
-    const res = await fetch(`${BACKEND}/simulator/active`, {
+    const { searchParams } = new URL(request.url);
+    const url = new URL(`${BACKEND}/simulator/active`);
+    searchParams.forEach((v, k) => url.searchParams.set(k, v));
+    const res = await fetch(url.toString(), {
       cache: 'no-store',
       signal: AbortSignal.timeout(15000),
     });
