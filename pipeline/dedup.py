@@ -40,8 +40,8 @@ class CrossCameraDeduplicator:
                 continue
             if tid == track_id and cam != camera_id:
                 # Seen on another camera recently
-                # CAM_ENTRY_01 is authoritative; suppress from secondary cameras
-                if camera_id != "CAM_ENTRY_01":
+                # Entry camera is authoritative; suppress from secondary cameras
+                if "entry" not in camera_id.lower():
                     return True
 
         return False
