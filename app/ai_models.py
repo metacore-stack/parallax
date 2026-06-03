@@ -11,9 +11,13 @@ class QueryRequest(BaseModel):
 
 class AICopilotResponse(BaseModel):
     answer: str
-    suggestions: List[str]
+    explanation: str
+    supporting_evidence: List[str]
     confidence_score: float
-    factors: List[str]
+    recommendation: str
+    revenue_impact: float
+    suggestions: List[str]
+    data_sources: List[str]
 
 class RevenueOpportunity(BaseModel):
     factor: str
@@ -46,8 +50,16 @@ class RCAResponse(BaseModel):
 class StoreHealthResponse(BaseModel):
     score: int
     classification: str  # "EXCELLENT" | "GOOD" | "ATTENTION" | "CRITICAL"
-    factors: List[str]
+    conversion_performance: int
+    revenue_performance: int
+    queue_efficiency: int
+    customer_experience: int
+    operational_stability: int
+    camera_health: int
+    trend: str
     confidence_score: float
+    ai_explanation: str
+    factors: List[str]
 
 class BenchmarkMetric(BaseModel):
     store_id: str
@@ -85,7 +97,6 @@ class AuditLogItem(BaseModel):
 class AuditLogsResponse(BaseModel):
     logs: List[AuditLogItem]
 
-
 class ReidDiagnosticsResponse(BaseModel):
     total_ingested: int
     duplicates_suppressed: int
@@ -93,13 +104,17 @@ class ReidDiagnosticsResponse(BaseModel):
     cross_camera_matches: int
     average_confidence: float
 
-
 class DailySummaryResponse(BaseModel):
     summary: str
-    critical_bottlenecks: List[str]
-    staff_performance: str
-    recommendations: List[str]
-
+    visitors: int
+    revenue: float
+    conversion: float
+    top_opportunity: str
+    top_risk: str
+    estimated_revenue_recovery: float
+    recommended_action: str
+    confidence_score: float
+    data_sources: List[str]
 
 class JourneyStep(BaseModel):
     timestamp: str
@@ -110,13 +125,11 @@ class JourneyStep(BaseModel):
     x: float
     y: float
 
-
 class JourneyReplayResponse(BaseModel):
     visitor_id: str
     steps: List[JourneyStep]
     duration_seconds: int
     ai_character_profile: str
-
 
 class StoreRankItem(BaseModel):
     store_id: str
@@ -125,10 +138,8 @@ class StoreRankItem(BaseModel):
     rank: int
     status: str
 
-
 class StoreRankingsResponse(BaseModel):
     rankings: List[StoreRankItem]
-
 
 class CommandCenterInsight(BaseModel):
     insight_type: str  # "REVENUE" | "CONVERSION" | "QUEUE" | "RISK"
@@ -148,18 +159,60 @@ class CommandCenterResponse(BaseModel):
 
 class LeakageItem(BaseModel):
     issue_name: str
-    category: str # "HIGH_DWELL_LOW_CONV" | "QUEUE_ABANDONMENT" | "DEAD_SHELF" | "NO_PURCHASE_TRAFFIC"
+    category: str  # "HIGH_DWELL_LOW_CONV" | "QUEUE_ABANDONMENT" | "DEAD_SHELF" | "NO_PURCHASE_TRAFFIC" | "BILLING_DELAYS" | "UNDERPERFORMING_ZONES"
     description: str
     estimated_loss_daily: float
     missed_conversions: int
     monthly_impact: float
     business_impact_rank: int
+    root_cause: str
+    revenue_impact: float
+    business_impact: str
     recommended_action: str
+    confidence_score: float
 
 class RevenueLeakageResponse(BaseModel):
     store_id: str
     total_leakage_daily: float
+    total_leakage_weekly: float
     total_leakage_monthly: float
+    recoverable_revenue: float
     leakages: List[LeakageItem]
+    confidence: float
+    data_sources: List[str]
 
+class ExplainResponse(BaseModel):
+    metric_name: str
+    answer: str
+    evidence: List[str]
+    revenue_impact: float
+    confidence_score: float
+    data_sources: List[str]
 
+class TimelineEvent(BaseModel):
+    timestamp_label: str
+    event_name: str
+    evidence: str
+    impacted_metrics: str
+    confidence: float
+    revenue_impact: float
+
+class TimelineResponse(BaseModel):
+    store_id: str
+    events: List[TimelineEvent]
+    confidence: float
+
+class ActionCenterItem(BaseModel):
+    priority: str
+    title: str
+    improvement_pct: float
+    revenue_recovery: float
+    confidence: float
+    reasoning: str
+    urgency: str
+    evidence: List[str]
+    data_sources: List[str]
+
+class ActionCenterResponse(BaseModel):
+    store_id: str
+    recommendations: List[ActionCenterItem]
