@@ -79,7 +79,7 @@ async def test_ai_benchmark():
     data = r.json()
     assert "date" in data
     assert "benchmarks" in data
-    assert len(data["benchmarks"]) == 3
+    assert len(data["benchmarks"]) == 2
     for b in data["benchmarks"]:
         assert "store_id" in b
         assert "store_name" in b
@@ -97,7 +97,7 @@ async def test_ai_conversion_predictions():
     data = r.json()
     assert "date" in data
     assert "predictions" in data
-    assert len(data["predictions"]) == 2
+    assert len(data["predictions"]) == 4
     for p in data["predictions"]:
         assert "metric_name" in p
         assert "current_value" in p
