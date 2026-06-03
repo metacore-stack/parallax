@@ -94,3 +94,8 @@ coverage/
 
 # Docker
 .dockerignore
+yolov8n.pt
+
+# Logs
+*.log
+STORE_BLR_002/
