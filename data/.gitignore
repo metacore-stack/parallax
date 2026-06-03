@@ -1,0 +1,13 @@
+store_intelligence.db
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+.env.local
+.env.development
+.env.test
+.env.production
+# Logs
+*.log
