@@ -32,48 +32,53 @@ async def get_heatmap(
     t_start = f"{target_date}T00:00:00"
     t_end = f"{target_date}T23:59:59.999Z"
 
+    # Fetch all events for the store and date to do single python-based aggregation
     result = await db.execute(text("""
-        SELECT
-            zone_id,
-            COUNT(DISTINCT visitor_id) AS visit_count,
-            AVG(dwell_ms) / 60000.0 AS avg_dwell_min
+        SELECT event_type, zone_id, visitor_id, dwell_ms, metadata
         FROM events
-        WHERE store_id=:sid AND zone_id IS NOT NULL AND is_staff=0
-          AND event_type IN ('ZONE_ENTER', 'ZONE_DWELL')
+        WHERE store_id = :sid AND is_staff = 0
           AND timestamp >= :t_start AND timestamp <= :t_end
-        GROUP BY zone_id
-        ORDER BY visit_count DESC
     """), {"sid": store_id, "t_start": t_start, "t_end": t_end})
-    rows = result.fetchall()
+    events = result.fetchall()
+
+    visitor_zones = {}  # visitor_id -> set of zones
+    visitor_purchase = {}  # visitor_id -> amount
+    visitor_abandon = set()  # visitor_ids who abandoned
+    zone_dwells = {}  # zone_id -> list of dwell_ms
+    unique_visitors = set()
+
+    import json
+    for etype, zid, vid, dwell, meta_str in events:
+        if etype == "ENTRY":
+            unique_visitors.add(vid)
+        if vid not in visitor_zones:
+            visitor_zones[vid] = set()
+        if zid:
+            visitor_zones[vid].add(zid)
+            
+        if etype == "BILLING_QUEUE_ABANDON":
+            visitor_abandon.add(vid)
+            
+        if etype == "ZONE_EXIT" and zid == "BILLING" and meta_str:
+            try:
+                meta = json.loads(meta_str) if isinstance(meta_str, str) else meta_str
+                if meta and "amount" in meta and meta["amount"] is not None:
+                    visitor_purchase[vid] = float(meta["amount"])
+            except Exception:
+                pass
+                
+        if etype == "ZONE_DWELL" and zid and dwell:
+            if zid not in zone_dwells:
+                zone_dwells[zid] = []
+            zone_dwells[zid].append(dwell)
 
     from models import DataConfidence
 
-    if not rows:
-        # Return all known zones with zero values
-        zones = [
-            ZoneHeatmapItem(
-                zone_id=zid,
-                zone_name=zname,
-                visit_frequency=0.0,
-                avg_dwell_minutes=0.0,
-                data_confidence="low"
-            )
-            for zid, zname in ZONE_NAMES.items()
-        ]
-        confidence_data = DataConfidence(
-            confidence_score=0.0,
-            confidence_level="LOW",
-            supporting_sample_size=0
-        )
-        return HeatmapResponse(store_id=store_id, zones=zones, data_confidence=confidence_data)
-
-    max_visits = max(r[1] for r in rows) or 1
-    total_visits = sum(r[1] for r in rows)
-
-    if total_visits >= 20:
+    sample_size = len(unique_visitors)
+    if sample_size >= 20:
         conf_level = "HIGH"
         conf_score = 0.95
-    elif total_visits >= 10:
+    elif sample_size >= 10:
         conf_level = "MEDIUM"
         conf_score = 0.80
     else:
@@ -83,19 +88,48 @@ async def get_heatmap(
     confidence_data = DataConfidence(
         confidence_score=conf_score,
         confidence_level=conf_level,
-        supporting_sample_size=total_visits
+        supporting_sample_size=sample_size
     )
 
+    # Compute max visits for normalised visit frequency calculation
+    zone_visits = {}
+    for zid in ZONE_NAMES.keys():
+        visits = sum(1 for vid, zones in visitor_zones.items() if zid in zones)
+        zone_visits[zid] = visits
+
+    max_visits = max(zone_visits.values()) if zone_visits else 1
+    if max_visits == 0:
+        max_visits = 1
+
     zones = []
-    for zone_id, visit_count, avg_dwell in rows:
-        normalised = round((visit_count / max_visits) * 100, 1)
-        confidence = "high" if visit_count >= 20 else "low"
+    for zid, zname in ZONE_NAMES.items():
+        visits = zone_visits[zid]
+        normalised = round((visits / max_visits) * 100, 1)
+        dwells = zone_dwells.get(zid, [])
+        avg_dwell = (sum(dwells) / len(dwells)) / 60000.0 if dwells else 0.0
+        
+        # Calculate conversions: visitors who visited this zone and had a billing purchase
+        conversions = 0
+        revenue = 0.0
+        abandons = 0
+        for vid, zset in visitor_zones.items():
+            if zid in zset:
+                if vid in visitor_purchase:
+                    conversions += 1
+                    revenue += visitor_purchase[vid]
+                if vid in visitor_abandon:
+                    abandons += 1
+
         zones.append(ZoneHeatmapItem(
-            zone_id=zone_id,
-            zone_name=ZONE_NAMES.get(zone_id, zone_id),
+            zone_id=zid,
+            zone_name=zname,
             visit_frequency=normalised,
-            avg_dwell_minutes=round(avg_dwell or 0.0, 2),
-            data_confidence=confidence
+            avg_dwell_minutes=round(avg_dwell, 2),
+            data_confidence="high" if visits >= 20 else "low",
+            visits=visits,
+            conversions=conversions,
+            abandonment=abandons,
+            revenue_influence=round(revenue, 2)
         ))
 
     return HeatmapResponse(store_id=store_id, zones=zones, data_confidence=confidence_data)
