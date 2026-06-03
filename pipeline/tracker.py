@@ -121,7 +121,7 @@ class VisitorTracker:
             visitor_id = None
             reid_conf = 1.0
 
-            if camera_id != "CAM_ENTRY_01":
+            if not is_entry_camera:
                 visitor_id, reid_conf = self._check_cross_camera_match(bbox, camera_id, timestamp)
                 if visitor_id:
                     self.reid_stats["unified_cross_camera"] += 1
@@ -244,7 +244,7 @@ class VisitorTracker:
             if session["visitor_id"] == visitor_id:
                 zone_enter = session.get("zone_enter_times", {}).get(zone_id)
                 if zone_enter:
-                    now = datetime.utcnow()
+                    now = datetime.now(zone_enter.tzinfo) if zone_enter.tzinfo else datetime.utcnow()
                     return int((now - zone_enter).total_seconds() * 1000)
         return 30000  # Default 30s minimum for ZONE_DWELL
 

@@ -183,3 +183,49 @@ async def test_edge_low_confidence_detections():
         conf = r.json()["data_confidence"]
         assert conf["confidence_level"] == "LOW"
         assert conf["supporting_sample_size"] == 1
+
+
+@pytest.mark.asyncio
+async def test_edge_command_center():
+    """Verify that GET /ai/command-center returns executive reports."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/ai/command-center?store_id=STORE_BLR_002")
+    assert r.status_code == 200
+    data = r.json()
+    assert "store_id" in data
+    assert "daily_summary" in data
+    assert "revenue_summary" in data
+    assert "conversion_summary" in data
+    assert "queue_summary" in data
+    assert "insights" in data
+    assert isinstance(data["insights"], list)
+    for insight in data["insights"]:
+        assert "insight_type" in insight
+        assert "title" in insight
+        assert "summary" in insight
+        assert "confidence_score" in insight
+        assert "business_impact" in insight
+        assert "recommended_action" in insight
+
+
+@pytest.mark.asyncio
+async def test_edge_revenue_leakage():
+    """Verify that GET /ai/revenue-leakage returns leakage items."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/ai/revenue-leakage?store_id=STORE_BLR_002")
+    assert r.status_code == 200
+    data = r.json()
+    assert "store_id" in data
+    assert "total_leakage_daily" in data
+    assert "total_leakage_monthly" in data
+    assert "leakages" in data
+    assert isinstance(data["leakages"], list)
+    for leakage in data["leakages"]:
+        assert "issue_name" in leakage
+        assert "category" in leakage
+        assert "description" in leakage
+        assert "estimated_loss_daily" in leakage
+        assert "missed_conversions" in leakage
+        assert "monthly_impact" in leakage
+        assert "business_impact_rank" in leakage
+        assert "recommended_action" in leakage

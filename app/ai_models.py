@@ -60,12 +60,15 @@ class BenchmarkMetric(BaseModel):
 class BenchmarkResponse(BaseModel):
     date: str
     benchmarks: List[BenchmarkMetric]
+    ai_explanation: str = ""
 
 class PredictionMetric(BaseModel):
     metric_name: str
     current_value: float
     predicted_eod_value: float
     confidence_score: float
+    expected_operational_impact: str = "No immediate operational risk"
+    timeframe: str = "EOD"
 
 class PredictionsResponse(BaseModel):
     date: str
@@ -125,5 +128,38 @@ class StoreRankItem(BaseModel):
 
 class StoreRankingsResponse(BaseModel):
     rankings: List[StoreRankItem]
+
+
+class CommandCenterInsight(BaseModel):
+    insight_type: str  # "REVENUE" | "CONVERSION" | "QUEUE" | "RISK"
+    title: str
+    summary: str
+    confidence_score: float
+    business_impact: str
+    recommended_action: str
+
+class CommandCenterResponse(BaseModel):
+    store_id: str
+    daily_summary: str
+    revenue_summary: str
+    conversion_summary: str
+    queue_summary: str
+    insights: List[CommandCenterInsight]
+
+class LeakageItem(BaseModel):
+    issue_name: str
+    category: str # "HIGH_DWELL_LOW_CONV" | "QUEUE_ABANDONMENT" | "DEAD_SHELF" | "NO_PURCHASE_TRAFFIC"
+    description: str
+    estimated_loss_daily: float
+    missed_conversions: int
+    monthly_impact: float
+    business_impact_rank: int
+    recommended_action: str
+
+class RevenueLeakageResponse(BaseModel):
+    store_id: str
+    total_leakage_daily: float
+    total_leakage_monthly: float
+    leakages: List[LeakageItem]
 
 

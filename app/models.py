@@ -112,6 +112,10 @@ class ZoneHeatmapItem(BaseModel):
     visit_frequency: float
     avg_dwell_minutes: float
     data_confidence: str  # "high" | "low"
+    visits: int = 0
+    conversions: int = 0
+    abandonment: int = 0
+    revenue_influence: float = 0.0
 
 
 class HeatmapResponse(BaseModel):
@@ -158,6 +162,9 @@ class CameraHealthItem(BaseModel):
     status: str
     last_event_timestamp: Optional[str] = None
     lag_minutes: Optional[float] = None
+    fps: float = 0.0
+    event_rate_epm: float = 0.0
+    stale_feed_alert: bool = False
 
 
 class HealthResponse(BaseModel):

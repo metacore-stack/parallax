@@ -67,7 +67,8 @@ def get_zone_for_point(cx: float, cy: float, zone_polygons: dict):
 
 def process_single_clip(
     cap, model, tracker, staff_clf, deduplicator, pos_correlator,
-    emitter, camera_id, store_id, zone_polygons, fps, clip_start
+    emitter, camera_id, store_id, zone_polygons, fps, clip_start,
+    is_entry: bool = False
 ):
     dir_detector = DirectionDetector(tripwire_y=0.5, min_frames=5)
     frame_idx = 0
@@ -129,11 +130,11 @@ def process_single_clip(
                 bbox=bbox_norm,
                 camera_id=camera_id,
                 timestamp=frame_time,
-                is_entry_camera=(camera_id == "CAM_ENTRY_01")
+                is_entry_camera=is_entry
             )
 
             # Direction detection — only on entry camera
-            if camera_id == "CAM_ENTRY_01":
+            if is_entry:
                 direction = dir_detector.update(track_id, bbox_norm, frame_time)
                 if direction == "EXIT":
                     tracker.register_exit(track_id, frame_time, camera_id)
@@ -218,13 +219,13 @@ def process_store_clips(
     pos_correlator = POSCorrelator(pos_data, store_id)
     emitter = EventEmitter(output_path)
 
-    camera_order = ["CAM_ENTRY_01", "CAM_FLOOR_01", "CAM_BILLING_01"]
     store_config = next(
         (s for s in layout["stores"] if s["store_id"] == store_id), None
     )
     if not store_config:
         raise ValueError(f"Store {store_id} not found in store_layout.json")
 
+    camera_order = [c["camera_id"] for c in store_config.get("cameras", [])]
     _cam_map = {c["camera_id"]: c for c in store_config.get("cameras", [])}
     zone_polygons = {
         z["zone_id"]: z["polygon"]
@@ -235,6 +236,47 @@ def process_store_clips(
         cam_cfg = _cam_map.get(camera_id, {})
         filename = cam_cfg.get("filename", f"{camera_id}.mp4")
         clip_path = clip_dir / filename
+
+        # Fallback dynamic matching if the file doesn't exist physically
+        if not clip_path.exists():
+            cam_type = cam_cfg.get("type", "")
+            matched_file = None
+            if clip_dir.exists():
+                all_files = list(clip_dir.glob("*.mp4"))
+                if cam_type == "entry_exit":
+                    for f in all_files:
+                        if "entry 1" in f.name.lower():
+                            matched_file = f
+                            break
+                    if not matched_file:
+                        for f in all_files:
+                            if "entry" in f.name.lower():
+                                matched_file = f
+                                break
+                elif cam_type == "floor":
+                    for f in all_files:
+                        if "zone" in f.name.lower():
+                            matched_file = f
+                            break
+                    if not matched_file:
+                        for f in all_files:
+                            if "floor" in f.name.lower():
+                                matched_file = f
+                                break
+                elif cam_type == "billing":
+                    for f in all_files:
+                        if "billing" in f.name.lower():
+                            matched_file = f
+                            break
+                    if not matched_file:
+                        for f in all_files:
+                            if "cash" in f.name.lower():
+                                matched_file = f
+                                break
+            if matched_file:
+                clip_path = matched_file
+                print(f"[INFO] Fallback matched camera {camera_id} (type={cam_type}) to clip file: {clip_path.name}")
+
         if not clip_path.exists():
             print(f"[WARN] Clip not found: {clip_path} (camera={camera_id}) — skipping")
             continue
@@ -244,12 +286,15 @@ def process_store_clips(
         store_open = store_config.get("open_time", "2026-04-10T06:30:00Z")
         clip_start = datetime.fromisoformat(store_open.replace("Z", "+00:00"))
 
-        print(f"[INFO] Processing {store_id}/{camera_id}  fps={fps:.1f}")
+        is_entry = (cam_cfg.get("type") == "entry_exit" or camera_id in ("CAM_ENTRY_01", "CAM_ENTRY_02"))
+        print(f"[INFO] Processing {store_id}/{camera_id}  fps={fps:.1f} entry={is_entry}")
+        
         process_single_clip(
             cap=cap, model=model, tracker=tracker, staff_clf=staff_clf,
             deduplicator=deduplicator, pos_correlator=pos_correlator,
             emitter=emitter, camera_id=camera_id, store_id=store_id,
-            zone_polygons=zone_polygons, fps=fps, clip_start=clip_start
+            zone_polygons=zone_polygons, fps=fps, clip_start=clip_start,
+            is_entry=is_entry
         )
         cap.release()
 
@@ -281,10 +326,30 @@ if __name__ == "__main__":
 
     stores = [args.store] if args.store else [s["store_id"] for s in layout["stores"]]
     for store_id in stores:
+        # Resolve clip directory based on store ID
+        if store_id == "STORE_MUM_001":
+            store_clip_dir = clips_dir / "Store 2"
+        elif store_id == "STORE_BLR_002":
+            # Map Store 1 to either "Store 1" or "STORE_BLR_002"
+            if (clips_dir / "Store 1").exists():
+                store_clip_dir = clips_dir / "Store 1"
+            else:
+                store_clip_dir = clips_dir / "STORE_BLR_002"
+        else:
+            # Fallback
+            store_config = next((s for s in layout["stores"] if s["store_id"] == store_id), None)
+            name = store_config.get("name", "") if store_config else ""
+            if "Store 2" in name:
+                store_clip_dir = clips_dir / "Store 2"
+            elif "Store 1" in name:
+                store_clip_dir = clips_dir / "Store 1"
+            else:
+                store_clip_dir = clips_dir / store_id
+
         process_store_clips(
-            store_id,
-            clips_dir / store_id,
-            layout,
-            pos_data,
-            output
+            store_id=store_id,
+            clip_dir=store_clip_dir,
+            layout=layout,
+            pos_data=pos_data,
+            output_path=output
         )

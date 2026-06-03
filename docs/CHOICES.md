@@ -27,7 +27,6 @@ shelf and reappears.
 **Trade-off accepted:** Slightly lower mAP than YOLOv8m for crowded billing queue. Mitigated
 by the dedicated CAM_BILLING_01 camera providing a direct overhead view of the queue.
 
----
 
 ## Decision 2: Event Schema — ZONE_DWELL as Stream vs Batch
 
@@ -60,7 +59,6 @@ a zone at clip end.
 events). Mitigated by the 500-event batch ingestion endpoint and SQLite indices on
 (store_id, event_type, timestamp).
 
----
 
 ## Decision 3: Storage Engine Selection
 
@@ -96,7 +94,6 @@ time. For a single-store deployment this is fine. For multi-store deployments (f
 STORE_BLR_001, STORE_MUM_001, etc.) we would switch DATABASE_URL to PostgreSQL with
 no application changes required.
 
----
 
 ## Decision 4: Cross-Camera Deduplication Strategy
 
