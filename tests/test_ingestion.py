@@ -5,10 +5,10 @@
 #   4. Staff-only store — all is_staff=true -> unique_visitors = 0 not null
 #   5. Max batch (500 events)
 #   6. Re-entry deduplication — REENTRY event does not add to funnel entry count
-# Use real Brigade Bangalore store_id ST1008/STORE_BLR_002 in test fixtures.
+# Use real Brigade Bangalore store_id ST1008/store_1 in test fixtures.
 #
 # CHANGES MADE:
-#   - Changed fixture store_id to STORE_BLR_002 to match schema
+#   - Changed fixture store_id to store_1 to match schema
 #   - Added async_session fixture instead of using app state directly
 #   - Changed 'skipped' field to 'duplicate' to match actual IngestResponse schema
 #   - Added proper IST->UTC timestamp conversion in timestamp field
@@ -30,7 +30,7 @@ def make_event(**overrides):
     """Factory for valid StoreEvent dicts using real Brigade Bangalore context."""
     base = {
         "event_id": str(uuid.uuid4()),
-        "store_id": "STORE_BLR_002",
+        "store_id": "store_1",
         "camera_id": "CAM_ENTRY_01",
         "visitor_id": "VIS_abc123",
         "event_type": "ENTRY",
