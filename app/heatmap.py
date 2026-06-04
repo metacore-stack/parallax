@@ -132,4 +132,14 @@ async def get_heatmap(
             revenue_influence=round(revenue, 2)
         ))
 
-    return HeatmapResponse(store_id=store_id, zones=zones, data_confidence=confidence_data)
+    from config import get_store_info
+    store_info = get_store_info(store_id)
+
+    return HeatmapResponse(
+        store_id=store_id,
+        store_name=store_info.get("store_name"),
+        store_location=store_info.get("store_location"),
+        city=store_info.get("city"),
+        zones=zones,
+        data_confidence=confidence_data
+    )
