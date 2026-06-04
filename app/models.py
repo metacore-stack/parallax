@@ -79,6 +79,9 @@ class DataConfidence(BaseModel):
 
 class StoreMetrics(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     date: str
     unique_visitors: int
     conversion_rate: float
@@ -100,6 +103,9 @@ class FunnelStage(BaseModel):
 
 class FunnelResponse(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     date: str
     stages: List[FunnelStage]
     total_sessions: int
@@ -120,6 +126,9 @@ class ZoneHeatmapItem(BaseModel):
 
 class HeatmapResponse(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     zones: List[ZoneHeatmapItem]
     data_confidence: Optional[DataConfidence] = None
 
@@ -145,12 +154,18 @@ class AnomalyItem(BaseModel):
 
 class AnomaliesResponse(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     active_anomalies: List[AnomalyItem]
     as_of: str
 
 
 class StoreHealthItem(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     status: str
     last_event_timestamp: Optional[str] = None
     lag_minutes: Optional[float] = None
