@@ -139,7 +139,7 @@ async def _load_store_context(store_id: str, db: AsyncSession) -> dict:
 # ---------------------------------------------------------------------------
 
 @router.post("/copilot/chat", response_model=AICopilotResponse)
-async def chat_copilot(req: ChatRequest, store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def chat_copilot(req: ChatRequest, store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Interactive AI Store Manager Copilot chat gateway with evidence reporting."""
     await log_action(
         user_role=req.role,
@@ -209,7 +209,7 @@ async def chat_copilot(req: ChatRequest, store_id: str = "STORE_BLR_002", db: As
 # ---------------------------------------------------------------------------
 
 @router.post("/query", response_model=dict)
-async def query_nlp(req: QueryRequest, store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def query_nlp(req: QueryRequest, store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Natural Language Analytics queries to extract SQLite metrics."""
     await log_action(
         user_role=req.role,
@@ -235,7 +235,7 @@ async def query_nlp(req: QueryRequest, store_id: str = "STORE_BLR_002", db: Asyn
 # ---------------------------------------------------------------------------
 
 @router.get("/revenue-opportunities", response_model=RevenueResponse)
-async def get_revenue_opportunities(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_revenue_opportunities(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Estimate daily financial leakage from queue dropouts and zone dead zones."""
     cache_key = f"rev_opp:{store_id}"
     cached_val = await cache.get(cache_key)
@@ -259,7 +259,7 @@ async def get_revenue_opportunities(store_id: str = "STORE_BLR_002", db: AsyncSe
 # ---------------------------------------------------------------------------
 
 @router.get("/queue-forecast", response_model=QueueForecastResponse)
-async def get_queue_forecast(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_queue_forecast(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Predict cashier queue depths 15, 30, and 60 minutes in advance with evidence."""
     ctx = await _load_store_context(store_id, db)
     base_queue = ctx["current_queue_depth"]
@@ -306,7 +306,7 @@ async def get_queue_forecast(store_id: str = "STORE_BLR_002", db: AsyncSession =
 # ---------------------------------------------------------------------------
 
 @router.get("/rca", response_model=RCAResponse)
-async def get_rca(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_rca(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Diagnose root causes of operations alerts and queue spikes."""
     ctx = await _load_store_context(store_id, db)
     res = await llm.get_insight(
@@ -323,7 +323,7 @@ async def get_rca(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(ge
 # ---------------------------------------------------------------------------
 
 @router.get("/health-score", response_model=StoreHealthResponse)
-async def get_health_score(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_health_score(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Compute store health score (0-100) dynamically with 6-part breakdown."""
     ctx = await _load_store_context(store_id, db)
 
@@ -416,15 +416,19 @@ async def get_health_score(store_id: str = "STORE_BLR_002", db: AsyncSession = D
 # ---------------------------------------------------------------------------
 
 @router.get("/benchmark", response_model=BenchmarkResponse)
-async def get_benchmark(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_benchmark(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Compare Store 1 (Bangalore) against Store 2 (Mumbai) dynamically using DB contexts."""
-    ctx_blr = await _load_store_context("STORE_BLR_002", db)
-    ctx_mum = await _load_store_context("STORE_MUM_001", db)
+    ctx_blr = await _load_store_context("store_1", db)
+    ctx_mum = await _load_store_context("store_2", db)
     dt_str = date.today().isoformat()
 
+    from config import get_store_info
+    s1_info = get_store_info("store_1")
+    s2_info = get_store_info("store_2")
+
     blr = BenchmarkMetric(
-        store_id="STORE_BLR_002",
-        store_name="Store 1 (Brigade Bangalore)",
+        store_id="store_1",
+        store_name=f"{s1_info.get('store_name')} ({s1_info.get('store_location')})",
         total_gmv=ctx_blr["total_gmv"],
         unique_visitors=ctx_blr["unique_visitors"],
         conversion_rate=ctx_blr["conversion_rate"],
@@ -432,8 +436,8 @@ async def get_benchmark(store_id: str = "STORE_BLR_002", db: AsyncSession = Depe
     )
 
     mum = BenchmarkMetric(
-        store_id="STORE_MUM_001",
-        store_name="Store 2 (Colaba Mumbai)",
+        store_id="store_2",
+        store_name=f"{s2_info.get('store_name')} ({s2_info.get('store_location')})",
         total_gmv=ctx_mum["total_gmv"],
         unique_visitors=ctx_mum["unique_visitors"],
         conversion_rate=ctx_mum["conversion_rate"],
@@ -441,15 +445,13 @@ async def get_benchmark(store_id: str = "STORE_BLR_002", db: AsyncSession = Depe
     )
 
     if ctx_blr["conversion_rate"] > ctx_mum["conversion_rate"]:
-        better_store = "Store 1 (Brigade Bangalore)"
-        worse_store = "Store 2 (Colaba Mumbai)"
-        reason = "due to shorter billing queues and stronger skincare zone conversions"
+        better_store = f"{s1_info.get('store_name')} ({s1_info.get('store_location')})"
+        worse_store = f"{s2_info.get('store_name')} ({s2_info.get('store_location')})"
     else:
-        better_store = "Store 2 (Colaba Mumbai)"
-        worse_store = "Store 1 (Brigade Bangalore)"
-        reason = "due to higher traffic volume and targeted promotional clearance speeds"
+        better_store = f"{s2_info.get('store_name')} ({s2_info.get('store_location')})"
+        worse_store = f"{s1_info.get('store_name')} ({s1_info.get('store_location')})"
 
-    explanation = f"{better_store} outperformed {worse_store} because queue efficiency remained higher and abandonment remained lower."
+    explanation = f"{better_store} outperformed {worse_store} due to higher conversion efficiency and lower queue abandonment."
 
     return BenchmarkResponse(
         date=dt_str,
@@ -463,7 +465,7 @@ async def get_benchmark(store_id: str = "STORE_BLR_002", db: AsyncSession = Depe
 # ---------------------------------------------------------------------------
 
 @router.get("/conversion-predictions", response_model=PredictionsResponse)
-async def get_predictions(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_predictions(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Predict End-Of-Day and Next-Hour KPIs based on current running rates."""
     ctx = await _load_store_context(store_id, db)
     dt_str = date.today().isoformat()
@@ -558,7 +560,7 @@ async def get_reid_diagnostics():
 # ---------------------------------------------------------------------------
 
 @router.get("/daily-summary", response_model=DailySummaryResponse)
-async def get_daily_summary(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_daily_summary(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Generate an AI daily store performance summary with evidence traceability."""
     ctx = await _load_store_context(store_id, db)
 
@@ -606,7 +608,13 @@ async def get_daily_summary(store_id: str = "STORE_BLR_002", db: AsyncSession = 
         inputs_snapshot=ctx,
     )
 
+    from config import get_store_info
+    s_info = get_store_info(store_id)
     return DailySummaryResponse(
+        store_id=store_id,
+        store_name=s_info.get("store_name"),
+        store_location=s_info.get("store_location"),
+        city=s_info.get("city"),
         summary=summary_text,
         visitors=visitors,
         revenue=revenue,
@@ -626,7 +634,7 @@ async def get_daily_summary(store_id: str = "STORE_BLR_002", db: AsyncSession = 
 # ---------------------------------------------------------------------------
 
 @router.get("/journey-replay/{visitor_id}", response_model=JourneyReplayResponse)
-async def get_journey_replay(visitor_id: str, request: Request, store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_journey_replay(visitor_id: str, request: Request, store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     request.state.visitor_id = visitor_id
     """Assemble spatial-temporal coordinates and metadata for interactive journey replay."""
     result = await db.execute(
@@ -737,19 +745,22 @@ async def get_journey_replay(visitor_id: str, request: Request, store_id: str = 
 @router.get("/store-rankings", response_model=StoreRankingsResponse)
 async def get_store_rankings(db: AsyncSession = Depends(get_db)):
     """Fetch comparative health score rankings for retail locations."""
+    from config import get_store_info
+    s1 = get_store_info("store_1")
+    s2 = get_store_info("store_2")
     rankings = [
-        StoreRankItem(store_id="STORE_BLR_002", store_name="Store 1 (Brigade Bangalore)", health_score=94, rank=1, status="EXCELLENT"),
-        StoreRankItem(store_id="STORE_MUM_001", store_name="Store 2 (Colaba Mumbai)", health_score=88, rank=2, status="GOOD")
+        StoreRankItem(store_id="store_1", store_name=f"{s1.get('store_name')} ({s1.get('store_location')})", health_score=94, rank=1, status="EXCELLENT"),
+        StoreRankItem(store_id="store_2", store_name=f"{s2.get('store_name')} ({s2.get('store_location')})", health_score=88, rank=2, status="GOOD")
     ]
     try:
-        h1 = await get_health_score(store_id="STORE_BLR_002", db=db)
+        h1 = await get_health_score(store_id="store_1", db=db)
         rankings[0].health_score = h1.score
         rankings[0].status = h1.classification
     except Exception:
         pass
 
     try:
-        h2 = await get_health_score(store_id="STORE_MUM_001", db=db)
+        h2 = await get_health_score(store_id="store_2", db=db)
         rankings[1].health_score = h2.score
         rankings[1].status = h2.classification
     except Exception:
@@ -767,7 +778,7 @@ async def get_store_rankings(db: AsyncSession = Depends(get_db)):
 # ---------------------------------------------------------------------------
 
 @router.get("/command-center", response_model=CommandCenterResponse)
-async def get_command_center(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_command_center(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Assemble an executive retail command center dashboard with full evidence on each insight."""
     ctx = await _load_store_context(store_id, db)
     builder = build_evidence(store_id, ctx)
@@ -887,8 +898,13 @@ async def get_command_center(store_id: str = "STORE_BLR_002", db: AsyncSession =
             evidence_package=_pack_evidence(raw_ev),
         ))
 
+    from config import get_store_info
+    s_info = get_store_info(store_id)
     return CommandCenterResponse(
         store_id=store_id,
+        store_name=s_info.get("store_name"),
+        store_location=s_info.get("store_location"),
+        city=s_info.get("city"),
         daily_summary=daily_summary,
         revenue_summary=revenue_summary,
         conversion_summary=conversion_summary,
@@ -902,7 +918,7 @@ async def get_command_center(store_id: str = "STORE_BLR_002", db: AsyncSession =
 # ---------------------------------------------------------------------------
 
 @router.get("/revenue-leakage", response_model=RevenueLeakageResponse)
-async def get_revenue_leakage(store_id: str = "STORE_BLR_002", db: AsyncSession = Depends(get_db)):
+async def get_revenue_leakage(store_id: str = "store_1", db: AsyncSession = Depends(get_db)):
     """Exposes estimated financial leakages with full evidence traceability per category."""
     metrics = await get_store_metrics(store_id, db=db)
     ctx = await _load_store_context(store_id, db)
@@ -1097,8 +1113,13 @@ async def get_revenue_leakage(store_id: str = "STORE_BLR_002", db: AsyncSession 
         inputs_snapshot=ctx,
     )
 
+    from config import get_store_info
+    s_info = get_store_info(store_id)
     return RevenueLeakageResponse(
         store_id=store_id,
+        store_name=s_info.get("store_name"),
+        store_location=s_info.get("store_location"),
+        city=s_info.get("city"),
         total_leakage_daily=round(total_leakage_daily, 2),
         total_leakage_weekly=round(total_leakage_weekly, 2),
         total_leakage_monthly=round(total_leakage_monthly, 2),
@@ -1116,7 +1137,7 @@ async def get_revenue_leakage(store_id: str = "STORE_BLR_002", db: AsyncSession 
 @router.get("/explain", response_model=ExplainResponse)
 async def explain_metric(
     metric: str = Query(..., description="The metric name to explain: conversion, revenue, queue_depth, dwell_time, abandonment, store_health"),
-    store_id: str = "STORE_BLR_002",
+    store_id: str = "store_1",
     db: AsyncSession = Depends(get_db)
 ):
     """Explain why a retail metric is dropping or meeting SLA thresholds — with full evidence and reasoning chain."""
@@ -1306,7 +1327,7 @@ async def explain_metric(
 
 @router.get("/decision-timeline", response_model=TimelineResponse)
 async def get_decision_timeline(
-    store_id: str = "STORE_BLR_002",
+    store_id: str = "store_1",
     db: AsyncSession = Depends(get_db)
 ):
     """Chronological intelligence feed showing operational cause and effect with evidence."""
@@ -1469,8 +1490,13 @@ async def get_decision_timeline(
             evidence_package=_pack_evidence(ev4_raw),
         ))
 
+    from config import get_store_info
+    s_info = get_store_info(store_id)
     return TimelineResponse(
         store_id=store_id,
+        store_name=s_info.get("store_name"),
+        store_location=s_info.get("store_location"),
+        city=s_info.get("city"),
         events=events,
         confidence=0.93
     )
@@ -1482,7 +1508,7 @@ async def get_decision_timeline(
 
 @router.get("/action-center", response_model=ActionCenterResponse)
 async def get_action_center(
-    store_id: str = "STORE_BLR_002",
+    store_id: str = "store_1",
     db: AsyncSession = Depends(get_db)
 ):
     """Urgency-ranked retail recommendation cards with full evidence trace and data provenance."""
@@ -1653,8 +1679,13 @@ async def get_action_center(
             inputs_snapshot=ctx,
         )
 
+    from config import get_store_info
+    s_info = get_store_info(store_id)
     return ActionCenterResponse(
         store_id=store_id,
+        store_name=s_info.get("store_name"),
+        store_location=s_info.get("store_location"),
+        city=s_info.get("city"),
         recommendations=recommendations
     )
 
@@ -1666,7 +1697,7 @@ async def get_action_center(
 @router.get("/zone-intelligence/{zone_id}", response_model=ZoneIntelligenceResponse)
 async def get_zone_intelligence(
     zone_id: str,
-    store_id: str = "STORE_BLR_002",
+    store_id: str = "store_1",
     db: AsyncSession = Depends(get_db),
 ):
     """

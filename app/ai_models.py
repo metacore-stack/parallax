@@ -200,6 +200,10 @@ class ReidDiagnosticsResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 class DailySummaryResponse(BaseModel):
+    store_id: Optional[str] = None
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     summary: str
     visitors: int
     revenue: float
@@ -263,6 +267,9 @@ class CommandCenterInsight(BaseModel):
 
 class CommandCenterResponse(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     daily_summary: str
     revenue_summary: str
     conversion_summary: str
@@ -291,6 +298,9 @@ class LeakageItem(BaseModel):
 
 class RevenueLeakageResponse(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     total_leakage_daily: float
     total_leakage_weekly: float
     total_leakage_monthly: float
@@ -330,6 +340,9 @@ class TimelineEvent(BaseModel):
 
 class TimelineResponse(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     events: List[TimelineEvent]
     confidence: float
 
@@ -352,6 +365,9 @@ class ActionCenterItem(BaseModel):
 
 class ActionCenterResponse(BaseModel):
     store_id: str
+    store_name: Optional[str] = None
+    store_location: Optional[str] = None
+    city: Optional[str] = None
     recommendations: List[ActionCenterItem]
 
 

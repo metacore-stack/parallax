@@ -224,8 +224,14 @@ async def get_anomalies(
             threshold_value=float(DEAD_ZONE_MINUTES)
         ))
 
+    from config import get_store_info
+    store_info = get_store_info(store_id)
+
     anom_res = AnomaliesResponse(
         store_id=store_id,
+        store_name=store_info.get("store_name"),
+        store_location=store_info.get("store_location"),
+        city=store_info.get("city"),
         active_anomalies=anomalies,
         as_of=now.isoformat() + "Z"
     )
