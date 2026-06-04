@@ -1,5 +1,5 @@
 """
-simulator.py — Real-time Shopper CV Event Simulator for STORE_BLR_002 and STORE_MUM_001.
+simulator.py — Real-time Shopper CV Event Simulator for store_1 and store_2.
 """
 
 import asyncio
@@ -22,13 +22,13 @@ router = APIRouter(prefix="/simulator", tags=["simulator"])
 class SimulatorState:
     def __init__(self):
         self.active_visitors: Dict[str, dict] = {}  # visitor_id -> details
-        self.queue_depth = {"STORE_BLR_002": 0, "STORE_MUM_001": 0}
+        self.queue_depth = {"store_1": 0, "store_2": 0}
         self.running = True
         
         # Presenter overrides
-        self.trigger_queue_spike = {"STORE_BLR_002": False, "STORE_MUM_001": False}
-        self.trigger_conversion_drop = {"STORE_BLR_002": False, "STORE_MUM_001": False}
-        self.frozen_dead_zone: Dict[str, Optional[str]] = {"STORE_BLR_002": None, "STORE_MUM_001": None}
+        self.trigger_queue_spike = {"store_1": False, "store_2": False}
+        self.trigger_conversion_drop = {"store_1": False, "store_2": False}
+        self.frozen_dead_zone: Dict[str, Optional[str]] = {"store_1": None, "store_2": None}
 
 sim_state = SimulatorState()
 
@@ -48,7 +48,7 @@ ZONE_DWELL_SECS = {
 class ControlRequest(BaseModel):
     action: str  # "trigger_queue_spike" | "trigger_conversion_drop" | "freeze_zone" | "inject_visitor" | "reset"
     zone_id: Optional[str] = None
-    store_id: Optional[str] = "STORE_BLR_002"
+    store_id: Optional[str] = "store_1"
 
 # Helper to format ISO UTC timestamps
 def _ts_now() -> str:
@@ -58,7 +58,7 @@ def _new_vid() -> str:
     return "VIS_" + uuid.uuid4().hex[:6]
 
 def _get_cams(store_id: str):
-    suffix = "_01" if store_id == "STORE_BLR_002" else "_02"
+    suffix = "_01" if store_id == "store_1" else "_02"
     return {
         "entry": f"CAM_ENTRY{suffix}",
         "floor": f"CAM_FLOOR{suffix}",
@@ -152,7 +152,7 @@ async def spawn_visitor(store_id: str, visitor_id: Optional[str] = None):
 
 async def run_simulator_step():
     """Runs a single logical cycle of the shopper simulation for both stores."""
-    for store_id in ["STORE_BLR_002", "STORE_MUM_001"]:
+    for store_id in ["store_1", "store_2"]:
         # 1. Spawning new visitors
         max_shoppers = 20 if sim_state.trigger_queue_spike.get(store_id, False) else 10
         spawn_chance = 0.50 if sim_state.trigger_queue_spike.get(store_id, False) else 0.20
@@ -306,7 +306,7 @@ async def run_simulator_step():
                     amount = None
                     salesperson_id = None
                     if details["state"] == "billing":
-                        if store_id == "STORE_MUM_001":
+                        if store_id == "store_2":
                             salesperson_id = random.choice([2001, 2002, 2003, 2004, 2005])
                             amount = round(random.uniform(400, 5500), 2)
                         else:
@@ -352,7 +352,7 @@ async def run_live_simulator():
 
 # API Router routes
 @router.get("/status")
-async def get_simulator_status(store_id: str = "STORE_BLR_002"):
+async def get_simulator_status(store_id: str = "store_1"):
     """Returns the current state of the simulator for the specified store."""
     store_visitors = [v for v in sim_state.active_visitors.values() if v.get("store_id") == store_id]
     return {
@@ -367,7 +367,7 @@ async def get_simulator_status(store_id: str = "STORE_BLR_002"):
     }
 
 @router.get("/active")
-async def get_active_visitors(store_id: str = "STORE_BLR_002"):
+async def get_active_visitors(store_id: str = "store_1"):
     """Returns a list of currently active visitors and their real-time coordinates filtered by store."""
     active = []
     for vid, details in sim_state.active_visitors.items():
@@ -387,7 +387,7 @@ async def get_active_visitors(store_id: str = "STORE_BLR_002"):
 async def post_simulator_control(req: ControlRequest):
     """Processes control actions (triggers overrides, resets, or spawns new visitors)."""
     action = req.action.lower()
-    store_id = req.store_id or "STORE_BLR_002"
+    store_id = req.store_id or "store_1"
     
     if action == "trigger_queue_spike":
         sim_state.trigger_queue_spike[store_id] = True

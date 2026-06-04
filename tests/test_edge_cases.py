@@ -24,7 +24,7 @@ def make_event(**overrides):
     today_str = date.today().isoformat()
     base = {
         "event_id": str(uuid.uuid4()),
-        "store_id": "STORE_BLR_002",
+        "store_id": "store_1",
         "camera_id": "CAM_ENTRY_01",
         "visitor_id": "VIS_test_123",
         "event_type": "ENTRY",
@@ -189,7 +189,7 @@ async def test_edge_low_confidence_detections():
 async def test_edge_command_center():
     """Verify that GET /ai/command-center returns executive reports."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/ai/command-center?store_id=STORE_BLR_002")
+        r = await c.get("/ai/command-center?store_id=store_1")
     assert r.status_code == 200
     data = r.json()
     assert "store_id" in data
@@ -212,7 +212,7 @@ async def test_edge_command_center():
 async def test_edge_revenue_leakage():
     """Verify that GET /ai/revenue-leakage returns leakage items."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/ai/revenue-leakage?store_id=STORE_BLR_002")
+        r = await c.get("/ai/revenue-leakage?store_id=store_1")
     assert r.status_code == 200
     data = r.json()
     assert "store_id" in data

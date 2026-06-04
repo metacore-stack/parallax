@@ -5,9 +5,10 @@
 ### Ujjwal Saini
 **Founder, Lead Engineer & System Architect**
 
-Passionate Full-Stack Engineer specializing in AI-powered systems, computer vision, real-time analytics, and scalable platform architecture. Focused on building production-grade solutions that transform raw operational data into actionable business intelligence.
+Passionate Full-Stack Engineer specializing in AI-powered systems, computer vision, real-time analytics, and scalable platform architecture. Focused on building production-grade solutions that transform raw operational data into actionable business intelligence. Hey, I'm Ujjwal — a creative full-stack developer with a deep love for design, motion, and digital storytelling. I bring bold ideas to life through stunning interfaces and seamless user experiences, always chasing clarity in every interaction.
 
 For VisionRetail IQ, Ujjwal designed and implemented the complete end-to-end platform — from CCTV video intelligence and event processing pipelines to real-time analytics, AI-driven decision support, and executive retail dashboards.
+My stack is MERN-focused, but my mindset is product-first. I thrive in fast-paced environments where innovation and precision matter, constantly pushing for smarter, cleaner, and faster solutions.
 
 ### Contact & Links
 * **Portfolio**: [ujjwalsaini.vercel.app](https://ujjwalsaini.vercel.app/)

@@ -10,7 +10,7 @@ from main import app
 async def test_ai_health_score():
     """Assert that GET /ai/health-score returns standard health report schemas."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/ai/health-score?store_id=STORE_BLR_002")
+        r = await c.get("/ai/health-score?store_id=store_1")
     
     assert r.status_code == 200
     data = r.json()
@@ -19,6 +19,8 @@ async def test_ai_health_score():
     assert "factors" in data
     assert isinstance(data["factors"], list)
     assert "confidence_score" in data
+    assert "revenue_opportunity" in data
+    assert "ai_insight" in data
     assert data["score"] >= 0 and data["score"] <= 100
 
 
@@ -26,7 +28,7 @@ async def test_ai_health_score():
 async def test_ai_revenue_opportunities():
     """Assert that GET /ai/revenue-opportunities estimates financial leakage."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/ai/revenue-opportunities?store_id=STORE_BLR_002")
+        r = await c.get("/ai/revenue-opportunities?store_id=store_1")
         
     assert r.status_code == 200
     data = r.json()
@@ -41,7 +43,7 @@ async def test_ai_revenue_opportunities():
 async def test_ai_queue_forecast():
     """Assert that GET /ai/queue-forecast predicts cashier congestions."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/ai/queue-forecast?store_id=STORE_BLR_002")
+        r = await c.get("/ai/queue-forecast?store_id=store_1")
         
     assert r.status_code == 200
     data = r.json()
@@ -59,7 +61,7 @@ async def test_ai_copilot_chat():
         "role": "Store Manager"
     }
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.post("/ai/copilot/chat?store_id=STORE_BLR_002", json=payload)
+        r = await c.post("/ai/copilot/chat?store_id=store_1", json=payload)
         
     assert r.status_code == 200
     data = r.json()
@@ -73,7 +75,7 @@ async def test_ai_copilot_chat():
 async def test_ai_benchmark():
     """Assert that GET /ai/benchmark returns multi-store comparisons."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/ai/benchmark?store_id=STORE_BLR_002")
+        r = await c.get("/ai/benchmark?store_id=store_1")
         
     assert r.status_code == 200
     data = r.json()
@@ -91,7 +93,7 @@ async def test_ai_benchmark():
 async def test_ai_conversion_predictions():
     """Assert that GET /ai/conversion-predictions projects daily run-rates."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.get("/ai/conversion-predictions?store_id=STORE_BLR_002")
+        r = await c.get("/ai/conversion-predictions?store_id=store_1")
         
     assert r.status_code == 200
     data = r.json()
@@ -110,7 +112,7 @@ async def test_ai_audit_logs():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         # First trigger a copilot chat to insert an audit log entry
         payload = {"message": "Test audit log trigger", "role": "VP Operations"}
-        await c.post("/ai/copilot/chat?store_id=STORE_BLR_002", json=payload)
+        await c.post("/ai/copilot/chat?store_id=store_1", json=payload)
         
         # Then fetch logs
         r = await c.get("/ai/audit-logs?limit=5")
@@ -122,3 +124,24 @@ async def test_ai_audit_logs():
     assert len(data["logs"]) > 0
     assert any(log["user_role"] == "VP Operations" for log in data["logs"])
     assert any(log["action"] == "COPILOT_CHAT_MESSAGE" for log in data["logs"])
+
+
+@pytest.mark.asyncio
+async def test_ai_zone_intelligence():
+    """Assert that GET /ai/zone-intelligence/{zone_id} returns detailed zone report."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/ai/zone-intelligence/SKINCARE?store_id=store_1")
+        
+    assert r.status_code == 200
+    data = r.json()
+    assert "zone_id" in data
+    assert "zone_name" in data
+    assert "visitors" in data
+    assert "dwell_minutes" in data
+    assert "conversion_pct" in data
+    assert "revenue" in data
+    assert "revenue_opportunity" in data
+    assert "ai_insight" in data
+    assert "suggested_action" in data
+    assert "evidence_package" in data
+

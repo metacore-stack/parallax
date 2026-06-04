@@ -50,7 +50,7 @@ class LLMClient:
     def _generate_local_insight(self, type_name: str, ctx: dict) -> dict:
         """Produces extremely detailed, high-fidelity context-aware operational insight summaries and structured data."""
         # Extract operational values from context
-        store_id = ctx.get("store_id", "STORE_BLR_002")
+        store_id = ctx.get("store_id", "store_1")
         gmv = ctx.get("total_gmv", 44920.0)
         conversion = ctx.get("conversion_rate", 0.354)
         active_shoppers = ctx.get("active_visitors", 4)
@@ -89,9 +89,11 @@ class LLMClient:
                 )
                 sugs = ["Examine Anomaly RCA", "Suggest Staff Redeployment", "Reset Overrides"]
             else:
+                from config import get_store_info
+                s_info = get_store_info(store_id)
                 ans = (
                     f"### 👁‍🗨 VisionRetail-IQ Cognitive AI Store Assistant\n\n"
-                    f"Hello! I am your AI Store Manager Copilot, monitoring store `STORE_BLR_002` (Brigade Bangalore).\n\n"
+                    f"Hello! I am your AI Store Manager Copilot, monitoring {s_info.get('store_name')} ({s_info.get('store_location')}).\n\n"
                     f"**Live Operations Snapshot**:\n"
                     f"- **Daily GMV**: ₹{gmv:,.2f}\n"
                     f"- **Active Shoppers**: {active_shoppers} in corridors\n"

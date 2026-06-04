@@ -5,7 +5,7 @@ set -e
 
 RESOURCES="${1:-resources}"
 OUTPUT="${2:-events_output.jsonl}"
-STORE="${3:-STORE_BLR_002}"
+STORE="${3:-store_1}"
 
 echo "=== Purplle Store Intelligence Pipeline ==="
 echo "Resources: $RESOURCES"

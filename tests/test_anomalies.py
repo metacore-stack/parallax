@@ -28,7 +28,7 @@ from main import app
 def make_event(**overrides):
     base = {
         "event_id": str(uuid.uuid4()),
-        "store_id": "STORE_BLR_002",
+        "store_id": "store_1",
         "camera_id": "CAM_BILLING_01",
         "visitor_id": f"VIS_{uuid.uuid4().hex[:6]}",
         "event_type": "ENTRY",

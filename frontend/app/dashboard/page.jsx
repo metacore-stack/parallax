@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useMetrics } from '../../hooks/useMetrics';
 import { useStoreConfig } from '../../hooks/useStoreConfig';
 import { useLiveEvents } from '../../hooks/useLiveEvents';
@@ -91,13 +91,147 @@ const ConfidenceBadge = ({ confidence }) => {
   );
 };
 
+// ConfidencePill — compact inline confidence display with color-coded dot
+const ConfidencePill = ({ score, level }) => {
+  if (score == null) return null;
+  const pct = typeof score === 'number' && score <= 1.0 ? Math.round(score * 100) : Math.round(score);
+  const color = level === 'HIGH' ? '#10b981' : level === 'MEDIUM' ? '#f59e0b' : '#ef4444';
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: '4px',
+      background: `rgba(${level === 'HIGH' ? '16,185,129' : level === 'MEDIUM' ? '245,158,11' : '239,68,68'},0.12)`,
+      border: `1px solid ${color}40`,
+      borderRadius: '20px', padding: '2px 8px', fontSize: '9px', fontWeight: 700, color
+    }}>
+      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: color, boxShadow: `0 0 4px ${color}` }} />
+      {pct}% · {level || 'N/A'}
+    </span>
+  );
+};
+
+// DataProvenancePanel — collapsible data source traceability panel
+const DataProvenancePanel = ({ sourceData }) => {
+  const [open, setOpen] = useState(false);
+  if (!sourceData) return null;
+  return (
+    <div style={{ marginTop: '8px', borderTop: '1px dashed rgba(255,255,255,0.06)', paddingTop: '8px' }}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '9px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}
+      >
+        <span style={{ transition: 'transform 0.2s', display: 'inline-block', transform: open ? 'rotate(90deg)' : 'none' }}>▶</span>
+        Data Sources · {sourceData.time_window || '24h'}
+      </button>
+      {open && (
+        <div style={{ marginTop: '8px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+          {[
+            ['Events', sourceData.events_analyzed],
+            ['Sessions', sourceData.sessions_analyzed],
+            ['Transactions', sourceData.transactions_analyzed],
+            ['Stores', (sourceData.stores || []).join(', ')]
+          ].map(([k, v]) => (
+            <div key={k} style={{ background: 'rgba(255,255,255,0.02)', padding: '4px 8px', borderRadius: '6px' }}>
+              <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>{k}</div>
+              <div style={{ fontSize: '10px', fontWeight: 700, color: '#fff' }}>{typeof v === 'number' ? v.toLocaleString() : (v || '—')}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// EvidenceCard — full expandable AI evidence panel with metrics, reasoning chain, and provenance
+const EvidenceCard = ({ evidencePackage, defaultOpen = false }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  if (!evidencePackage) return null;
+  const { evidence = [], reasoning_chain = [], source_data, confidence, estimated_revenue_impact } = evidencePackage;
+  const confScore = confidence?.score ?? 0;
+  const pct = confScore <= 1.0 ? Math.round(confScore * 100) : Math.round(confScore);
+  const level = confidence?.level || 'LOW';
+  const barColor = level === 'HIGH' ? '#10b981' : level === 'MEDIUM' ? '#f59e0b' : '#ef4444';
+
+  return (
+    <div style={{ marginTop: '10px', background: 'rgba(0,0,0,0.22)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', overflow: 'hidden' }}>
+      {/* Header — always visible */}
+      <button
+        onClick={() => setOpen(o => !o)}
+        style={{ width: '100%', background: 'none', border: 'none', padding: '8px 12px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>🔬 AI Evidence</span>
+          <ConfidencePill score={confScore} level={level} />
+          {estimated_revenue_impact > 0 && (
+            <span style={{ fontSize: '9px', color: '#fbbf24', fontWeight: 700 }}>₹{Math.round(estimated_revenue_impact).toLocaleString()} impact</span>
+          )}
+        </div>
+        <span style={{ color: 'var(--text-muted)', fontSize: '10px', display: 'inline-block', transition: 'transform 0.2s', transform: open ? 'rotate(180deg)' : 'none' }}>▼</span>
+      </button>
+
+      {/* Thin confidence progress bar */}
+      <div style={{ height: '3px', background: 'rgba(255,255,255,0.05)', margin: '0 12px' }}>
+        <div style={{ width: `${pct}%`, height: '100%', background: barColor, transition: 'width 0.6s ease', borderRadius: '2px', boxShadow: `0 0 6px ${barColor}60` }} />
+      </div>
+
+      {/* Expandable body */}
+      {open && (
+        <div style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+
+          {/* Supporting metrics table */}
+          {evidence.length > 0 && (
+            <div>
+              <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '6px', letterSpacing: '0.06em' }}>Supporting Metrics</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {evidence.map((e, i) => {
+                  const isUp = e.change && e.change.startsWith('+');
+                  const isDown = e.change && e.change.startsWith('-');
+                  return (
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.02)', padding: '4px 8px', borderRadius: '6px' }}>
+                      <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>{(e.metric || '').replace(/_/g, ' ')}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff', fontFamily: 'monospace' }}>{e.value}</span>
+                        {e.change && e.change !== '—' && (
+                          <span style={{ fontSize: '9px', fontWeight: 700, color: isUp ? '#ef4444' : isDown ? '#10b981' : 'var(--text-muted)' }}>
+                            {isUp ? '↑' : isDown ? '↓' : ''} {e.change}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Reasoning chain */}
+          {reasoning_chain.length > 0 && (
+            <div>
+              <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '6px', letterSpacing: '0.06em' }}>Reasoning Chain</div>
+              <ol style={{ margin: 0, paddingLeft: '16px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                {reasoning_chain.map((step, i) => (
+                  <li key={i} style={{ fontSize: '10px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>{step}</li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {/* Data provenance */}
+          <DataProvenancePanel sourceData={source_data} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+
+
 const demoSteps = [
   {
     title: "Store Overview & Live Analytics",
     description: "CCTV feeds stream live frames to the AI pipeline. View ingestion rate (EPM), camera coverages, and live store health rankings.",
     target: "overview",
     action: (setSelectedStore) => {
-      setSelectedStore("STORE_BLR_002");
+      setSelectedStore("store_1");
     }
   },
   {
@@ -174,6 +308,8 @@ export default function DashboardPage() {
   const [selectedCamera, setSelectedCamera] = useState('CAM_FLOOR_01'); // Selected CCTV feed
   const [selectedJourneyVid, setSelectedJourneyVid] = useState(''); // Selected customer for journey trace
   const [hoveredZone, setHoveredZone] = useState(null);
+  const [hoveredZoneIntelligence, setHoveredZoneIntelligence] = useState(null);
+  const hoverZoneRef = useRef(null);
   const [actionStatus, setActionStatus] = useState('');
 
   // AI Retail Operating System V4 States
@@ -220,6 +356,16 @@ export default function DashboardPage() {
   const [explainMetric, setExplainMetric] = useState(null);
   const [explainLoading, setExplainLoading] = useState(false);
   const [demoStep, setDemoStep] = useState(0);
+  const [executedActionTitles, setExecutedActionTitles] = useState([]);
+
+  useEffect(() => {
+    if (actionCenter && actionCenter.recommendations && executedActionTitles.length === 0) {
+      const initialExecuted = actionCenter.recommendations
+        .filter(r => r.priority !== 'HIGH PRIORITY' && r.urgency !== 'IMMEDIATE')
+        .map(r => r.title);
+      setExecutedActionTitles(initialExecuted);
+    }
+  }, [actionCenter]);
 
   useEffect(() => {
     if (!selectedJourneyVid) {
@@ -312,8 +458,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (selectedStore) {
-      const suffix = selectedStore === 'STORE_MUM_001' ? '_02' : '_01';
+      const suffix = selectedStore === 'store_2' ? '_02' : '_01';
       setSelectedCamera(`CAM_FLOOR${suffix}`);
+      setExecutedActionTitles([]);
     }
   }, [selectedStore]);
 
@@ -406,6 +553,47 @@ export default function DashboardPage() {
       promo: ZONE_PROMOS[zoneId] || "No Active Promos"
     };
   }, [heatmap, getZoneLabel]);
+
+  const handleZoneClick = async (zoneId) => {
+    const zoneData = getZoneMetrics(zoneId);
+    setSelectedZoneInfo(zoneData);
+    try {
+      const res = await fetch(`/api/ai/zone-intelligence/${zoneId}?store_id=${selectedStore}`);
+      if (res.ok) {
+        const intel = await res.json();
+        setSelectedZoneInfo(prev => prev ? { ...prev, zoneIntelligence: intel } : prev);
+      }
+    } catch (e) {
+      console.error('Zone intelligence fetch failed:', e);
+    }
+  };
+
+  const handleZoneHover = async (zoneId) => {
+    hoverZoneRef.current = zoneId;
+    if (!zoneId) {
+      setHoveredZone(null);
+      setHoveredZoneIntelligence(null);
+      return;
+    }
+    const zoneData = getZoneMetrics(zoneId);
+    setHoveredZone({
+      id: zoneId,
+      name: zoneData.zone_name,
+      visitors: zoneOccupancy[zoneId] || 0,
+      dwell: zoneData.avg_dwell_minutes || 0,
+      staff: zoneData.staff,
+      promo: zoneData.promo
+    });
+    try {
+      const res = await fetch(`/api/ai/zone-intelligence/${zoneId}?store_id=${selectedStore}`);
+      if (res.ok && hoverZoneRef.current === zoneId) {
+        const intel = await res.json();
+        setHoveredZoneIntelligence(intel);
+      }
+    } catch (e) {
+      console.error('Hover intelligence fetch failed:', e);
+    }
+  };
 
   const getZoneClass = useCallback((zoneId) => {
     const occupancy = zoneOccupancy[zoneId] || 0;
@@ -979,6 +1167,7 @@ export default function DashboardPage() {
                 <p style={{ fontSize: '11.5px', color: '#fff', fontWeight: 600, margin: 0 }}>{dailySummary.recommended_action}</p>
               </div>
             )}
+            <EvidenceCard evidencePackage={dailySummary.evidence_package} />
           </div>
         </div>
       )}
@@ -1143,6 +1332,11 @@ export default function DashboardPage() {
             <div style={{ fontSize: '24px', fontWeight: 800, color: '#10b981', marginTop: '6px', fontFamily: 'monospace' }}>
               {aiHealth?.score ?? 91}/100
             </div>
+            {aiHealth && (
+              <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#fbbf24', marginTop: '2px' }}>
+                ₹{aiHealth.revenue_opportunity.toLocaleString()} Recoverable
+              </div>
+            )}
             <div style={{ fontSize: '9.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
               AI Store Index (Explainable)
             </div>
@@ -1290,8 +1484,15 @@ export default function DashboardPage() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8.5px', color: 'var(--text-muted)' }}>
                   <span>Algorithm: Arrival Rate Projections</span>
-                  <span>Confidence: {(queueForecast.confidence_score * 100).toFixed(0)}%</span>
+                  <ConfidencePill score={queueForecast.evidence_package?.confidence?.score} level={queueForecast.evidence_package?.confidence?.level} />
                 </div>
+                {queueForecast.forecast_drivers && queueForecast.forecast_drivers.length > 0 && (
+                  <div style={{ marginTop: '8px', background: 'rgba(168,85,247,0.05)', border: '1px solid rgba(168,85,247,0.15)', borderRadius: '8px', padding: '8px' }}>
+                    <div style={{ fontSize: '8px', color: 'var(--accent-purple)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Forecast Drivers</div>
+                    {queueForecast.forecast_drivers.slice(0, 3).map((d, i) => <div key={i} style={{ fontSize: '9.5px', color: 'var(--text-secondary)', lineHeight: '1.4' }}>• {d}</div>)}
+                  </div>
+                )}
+                <EvidenceCard evidencePackage={queueForecast.evidence_package} />
               </div>
             ) : (
               <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Loading queue projections...</div>
@@ -1369,9 +1570,9 @@ export default function DashboardPage() {
               benchmarks && Array.isArray(benchmarks) && benchmarks.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {benchmarks.map(b => (
-                    <div key={b.store_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '6px 8px', borderRadius: '4px', border: b.store_id === 'STORE_BLR_002' ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid transparent' }}>
-                      <div style={{ fontSize: '10px', fontWeight: 700, color: b.store_id === 'STORE_BLR_002' ? 'var(--accent-purple)' : '#fff' }}>
-                        {b.store_name} {b.store_id === 'STORE_BLR_002' ? '⭐' : ''}
+                    <div key={b.store_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '6px 8px', borderRadius: '4px', border: b.store_id === 'store_1' ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid transparent' }}>
+                      <div style={{ fontSize: '10px', fontWeight: 700, color: b.store_id === 'store_1' ? 'var(--accent-purple)' : '#fff' }}>
+                        {b.store_name} {b.store_id === 'store_1' ? '⭐' : ''}
                       </div>
                       <div style={{ display: 'flex', gap: '14px', fontSize: '10px', fontFamily: 'monospace' }}>
                         <span style={{ color: 'var(--accent-emerald)' }}>₹{b.total_gmv.toLocaleString()}</span>
@@ -1391,9 +1592,9 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {storeRankings && storeRankings.length > 0 ? (
                   storeRankings.map(r => (
-                    <div key={r.store_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '6px 8px', borderRadius: '4px', border: r.store_id === 'STORE_BLR_002' ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid transparent' }}>
-                      <div style={{ fontSize: '10px', fontWeight: 700, color: r.store_id === 'STORE_BLR_002' ? 'var(--accent-purple)' : '#fff' }}>
-                        #{r.rank} {r.store_name} {r.store_id === 'STORE_BLR_002' ? '⭐' : ''}
+                    <div key={r.store_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '6px 8px', borderRadius: '4px', border: r.store_id === 'store_1' ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid transparent' }}>
+                      <div style={{ fontSize: '10px', fontWeight: 700, color: r.store_id === 'store_1' ? 'var(--accent-purple)' : '#fff' }}>
+                        #{r.rank} {r.store_name} {r.store_id === 'store_1' ? '⭐' : ''}
                       </div>
                       <div style={{ display: 'flex', gap: '14px', fontSize: '10px', fontFamily: 'monospace' }}>
                         <span style={{ color: r.health_score >= 80 ? 'var(--accent-emerald)' : r.health_score >= 60 ? 'var(--accent-amber)' : 'var(--accent-rose)', fontWeight: 700 }}>
@@ -1460,6 +1661,7 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <p style={{ fontSize: '11px', color: 'var(--text-secondary)', margin: '4px 0', lineHeight: '1.4' }}>{insight.summary}</p>
+                    <EvidenceCard evidencePackage={insight.evidence_package} />
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', marginTop: '6px', borderTop: '1px dashed rgba(255,255,255,0.05)', paddingTop: '6px' }}>
                       <span style={{ color: 'var(--accent-rose)', fontWeight: 600 }}>Impact: {insight.business_impact}</span>
                       <span style={{ color: 'var(--accent-emerald)', fontWeight: 600 }}>Action: {insight.recommended_action}</span>
@@ -1529,6 +1731,7 @@ export default function DashboardPage() {
                         <div><strong style={{ color: '#d1d5db' }}>Impact:</strong> {leak.business_impact}</div>
                         <div style={{ color: 'var(--accent-emerald)', fontWeight: 600, marginTop: '2px' }}><strong style={{ color: 'var(--accent-emerald)' }}>Suggested Action:</strong> {leak.recommended_action}</div>
                       </div>
+                      <EvidenceCard evidencePackage={leak.evidence_package} />
                     </div>
                   ))}
                 </div>
@@ -1587,8 +1790,9 @@ export default function DashboardPage() {
                     
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)', marginTop: '4px', borderTop: '1px solid rgba(255,255,255,0.02)', paddingTop: '4px' }}>
                       <span>Impacted Metrics: <strong style={{ color: '#d1d5db' }}>{ev.impacted_metrics}</strong></span>
-                      <span>Confidence: {(ev.confidence * 100).toFixed(0)}%</span>
+                      <ConfidencePill score={ev.evidence_package?.confidence?.score} level={ev.evidence_package?.confidence?.level} />
                     </div>
+                    <EvidenceCard evidencePackage={ev.evidence_package} />
                   </div>
                 ))}
               </div>
@@ -1632,21 +1836,53 @@ export default function DashboardPage() {
                       
                       <h4 style={{ fontSize: '12px', fontWeight: 800, color: '#fff', margin: '0 0 4px 0' }}>{item.title}</h4>
                       <p style={{ fontSize: '11px', color: 'var(--text-secondary)', margin: '4px 0', lineHeight: '1.4' }}>{item.reasoning}</p>
-                      
-                      <div style={{ margin: '6px 0', fontSize: '9.5px', color: 'var(--text-muted)' }}>
-                        <strong style={{ color: '#d1d5db' }}>Evidence Trace:</strong>
-                        <ul style={{ margin: '2px 0 0 0', paddingLeft: '14px' }}>
-                          {item.evidence.map((ev, i) => <li key={i}>{ev}</li>)}
-                        </ul>
-                      </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', borderTop: '1px dashed rgba(255,255,255,0.05)', paddingTop: '6px', marginTop: '6px' }}>
+                      {/* AI Evidence Card */}
+                      {item.evidence_package ? (
+                        <EvidenceCard evidencePackage={item.evidence_package} />
+                      ) : (
+                        <div style={{ margin: '6px 0', fontSize: '9.5px', color: 'var(--text-muted)' }}>
+                          <strong style={{ color: '#d1d5db' }}>Evidence Trace:</strong>
+                          <ul style={{ margin: '2px 0 0 0', paddingLeft: '14px' }}>
+                            {(item.evidence || []).map((ev, i) => <li key={i}>{ev}</li>)}
+                          </ul>
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '9px', borderTop: '1px dashed rgba(255,255,255,0.05)', paddingTop: '6px', marginTop: '6px', flexWrap: 'wrap', gap: '8px' }}>
                         <span>Lifting Potential: <strong style={{ color: 'var(--accent-emerald)' }}>+{item.improvement_pct}%</strong></span>
-                        <span style={{ display: 'flex', gap: '4px' }}>
-                          {item.data_sources.map(src => (
-                            <span key={src} style={{ opacity: 0.6 }}>{src}</span>
-                          ))}
-                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <button
+                            onClick={() => {
+                              if (!executedActionTitles.includes(item.title)) {
+                                setExecutedActionTitles(prev => [...prev, item.title]);
+                              }
+                            }}
+                            disabled={executedActionTitles.includes(item.title)}
+                            style={{
+                              background: executedActionTitles.includes(item.title) ? 'rgba(16, 185, 129, 0.15)' : 'var(--accent-purple)',
+                              border: executedActionTitles.includes(item.title) ? '1px solid rgba(16, 185, 129, 0.3)' : 'none',
+                              borderRadius: '4px',
+                              color: executedActionTitles.includes(item.title) ? 'var(--accent-emerald)' : '#fff',
+                              fontSize: '8.5px',
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              cursor: executedActionTitles.includes(item.title) ? 'default' : 'pointer',
+                              boxShadow: executedActionTitles.includes(item.title) ? 'none' : '0 2px 5px rgba(168,85,247,0.25)',
+                              transition: 'all 0.2s',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.03em'
+                            }}
+                            onMouseEnter={(e) => {
+                              if (!executedActionTitles.includes(item.title)) e.target.style.opacity = 0.8;
+                            }}
+                            onMouseLeave={(e) => {
+                              if (!executedActionTitles.includes(item.title)) e.target.style.opacity = 1;
+                            }}
+                          >
+                            {executedActionTitles.includes(item.title) ? '✓ Executed' : 'Execute Action'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1729,16 +1965,10 @@ export default function DashboardPage() {
                       stroke="rgba(168, 85, 247, 0.2)"
                       strokeWidth="1"
                       className={`map-zone ${getZoneClass('MAKEUP')}`}
-                      onClick={() => setSelectedZoneInfo(getZoneMetrics('MAKEUP'))}
+                      onClick={() => handleZoneClick('MAKEUP')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'MAKEUP', name: 'Makeup & Colour',
-                        visitors: zoneOccupancy['MAKEUP'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'MAKEUP')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['MAKEUP'],
-                        promo: ZONE_PROMOS['MAKEUP']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('MAKEUP')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="120" y="80" fill="#fff" fontSize="11" fontWeight="700" textAnchor="middle" pointerEvents="none">MAKEUP & COLOUR</text>
                     <text x="120" y="100" fill="#c4b5fd" fontSize="9" pointerEvents="none" textAnchor="middle">
@@ -1752,16 +1982,10 @@ export default function DashboardPage() {
                       stroke="rgba(168, 85, 247, 0.2)"
                       strokeWidth="1"
                       className={`map-zone ${getZoneClass('SKINCARE')}`}
-                      onClick={() => setSelectedZoneInfo(getZoneMetrics('SKINCARE'))}
+                      onClick={() => handleZoneClick('SKINCARE')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'SKINCARE', name: 'Skincare & Treatments',
-                        visitors: zoneOccupancy['SKINCARE'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'SKINCARE')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['SKINCARE'],
-                        promo: ZONE_PROMOS['SKINCARE']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('SKINCARE')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="360" y="80" fill="#fff" fontSize="11" fontWeight="700" textAnchor="middle" pointerEvents="none">SKINCARE</text>
                     <text x="360" y="100" fill="#c4b5fd" fontSize="9" pointerEvents="none" textAnchor="middle">
@@ -1775,16 +1999,10 @@ export default function DashboardPage() {
                       stroke="rgba(168, 85, 247, 0.2)"
                       strokeWidth="1"
                       className={`map-zone ${getZoneClass('BATH_BODY')}`}
-                      onClick={() => setSelectedZoneInfo(getZoneMetrics('BATH_BODY'))}
+                      onClick={() => handleZoneClick('BATH_BODY')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'BATH_BODY', name: 'Bath & Body',
-                        visitors: zoneOccupancy['BATH_BODY'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'BATH_BODY')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['BATH_BODY'],
-                        promo: ZONE_PROMOS['BATH_BODY']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('BATH_BODY')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="90" y="240" fill="#fff" fontSize="10" fontWeight="700" textAnchor="middle" pointerEvents="none">BATH & BODY</text>
                     <text x="90" y="258" fill="#c4b5fd" fontSize="8" pointerEvents="none" textAnchor="middle">
@@ -1798,16 +2016,10 @@ export default function DashboardPage() {
                       stroke="rgba(168, 85, 247, 0.2)"
                       strokeWidth="1"
                       className={`map-zone ${getZoneClass('HAIR')}`}
-                      onClick={() => setSelectedZoneInfo(getZoneMetrics('HAIR'))}
+                      onClick={() => handleZoneClick('HAIR')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'HAIR', name: 'Hair Care',
-                        visitors: zoneOccupancy['HAIR'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'HAIR')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['HAIR'],
-                        promo: ZONE_PROMOS['HAIR']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('HAIR')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="270" y="240" fill="#fff" fontSize="10" fontWeight="700" textAnchor="middle" pointerEvents="none">HAIR CARE</text>
                     <text x="270" y="258" fill="#c4b5fd" fontSize="8" pointerEvents="none" textAnchor="middle">
@@ -1821,16 +2033,10 @@ export default function DashboardPage() {
                       stroke="rgba(168, 85, 247, 0.2)"
                       strokeWidth="1"
                       className={`map-zone ${getZoneClass('FRAGRANCE')}`}
-                      onClick={() => setSelectedZoneInfo(getZoneMetrics('FRAGRANCE'))}
+                      onClick={() => handleZoneClick('FRAGRANCE')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'FRAGRANCE', name: 'Fragrance',
-                        visitors: zoneOccupancy['FRAGRANCE'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'FRAGRANCE')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['FRAGRANCE'],
-                        promo: ZONE_PROMOS['FRAGRANCE']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('FRAGRANCE')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="420" y="240" fill="#fff" fontSize="10" fontWeight="700" textAnchor="middle" pointerEvents="none">FRAGRANCE</text>
                     <text x="420" y="258" fill="#c4b5fd" fontSize="8" pointerEvents="none" textAnchor="middle">
@@ -1844,16 +2050,10 @@ export default function DashboardPage() {
                       stroke="rgba(168, 85, 247, 0.2)"
                       strokeWidth="1"
                       className={`map-zone ${getZoneClass('PERSONAL_CARE')}`}
-                      onClick={() => setSelectedZoneInfo(getZoneMetrics('PERSONAL_CARE'))}
+                      onClick={() => handleZoneClick('PERSONAL_CARE')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'PERSONAL_CARE', name: 'Personal Care',
-                        visitors: zoneOccupancy['PERSONAL_CARE'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'PERSONAL_CARE')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['PERSONAL_CARE'],
-                        promo: ZONE_PROMOS['PERSONAL_CARE']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('PERSONAL_CARE')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="540" y="150" fill="#fff" fontSize="10" fontWeight="700" textAnchor="middle" pointerEvents="none" transform="rotate(90, 540, 150)">PERSONAL CARE</text>
                     <text x="540" y="220" fill="#c4b5fd" fontSize="8" pointerEvents="none" textAnchor="middle">
@@ -1867,16 +2067,10 @@ export default function DashboardPage() {
                       stroke="rgba(168, 85, 247, 0.2)"
                       strokeWidth="1"
                       className={`map-zone ${getZoneClass('BILLING')}`}
-                      onClick={() => setSelectedZoneInfo(getZoneMetrics('BILLING'))}
+                      onClick={() => handleZoneClick('BILLING')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'BILLING', name: 'Billing Counter',
-                        visitors: metrics?.current_queue_depth || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'BILLING')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['BILLING'],
-                        promo: ZONE_PROMOS['BILLING']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('BILLING')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="300" y="355" fill="#fff" fontSize="11" fontWeight="700" textAnchor="middle" pointerEvents="none">💵 BILLING & CHECKOUT COUNTER</text>
                     <text x="300" y="372" fill="#c4b5fd" fontSize="9" pointerEvents="none" textAnchor="middle">
@@ -2023,134 +2217,130 @@ export default function DashboardPage() {
 
                 {/* Zone Tooltip Panel */}
                 <div style={{ width: '220px', minHeight: '340px' }} className="glass-panel">
-                  {selectedZoneInfo ? (
-                    <div className="animate-slide">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <h3 style={{ fontSize: '13px', color: 'var(--accent-amber)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                          🎯 {selectedZoneInfo.zone_name}
-                        </h3>
-                        <button 
-                          onClick={() => setSelectedZoneInfo(null)}
-                          style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '12px', padding: '2px 4px' }}
-                          title="Clear Selection"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <hr style={{ border: 'none', height: '1px', background: 'var(--border-color)', margin: '8px 0' }} />
-                      
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Visits</div>
-                          <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff', marginTop: '2px' }}>
-                            {selectedZoneInfo.visits || 0}
+                  {(() => {
+                    const activeZone = selectedZoneInfo || (hoveredZone ? getZoneMetrics(hoveredZone.id) : null);
+                    const activeIntel = selectedZoneInfo?.zoneIntelligence || hoveredZoneIntelligence;
+                    const isLocked = !!selectedZoneInfo;
+
+                    if (!activeZone) {
+                      return (
+                        <div style={{ height: '300px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center', padding: '10px' }}>
+                          <div style={{ fontSize: '28px', marginBottom: '8px' }}>🖱</div>
+                          <p style={{ fontSize: '11px', lineHeight: '1.4' }}>Click or hover over any zone on the store layout to display dynamic coverage assistance details and conversion metrics.</p>
+                          {selectedJourneyVid && (
+                            <div style={{ marginTop: '16px', color: 'var(--accent-purple)', fontSize: '10px', fontWeight: 600 }}>
+                              * Customer Journey Trail ({selectedJourneyVid}) is drawn on the map.
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="animate-slide" style={{ overflowY: 'auto', maxHeight: '520px', paddingRight: '2px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                          <h3 style={{ fontSize: '13px', color: isLocked ? 'var(--accent-amber)' : 'var(--accent-purple)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>
+                            {isLocked ? '🎯 ' : '📍 '}{activeZone.zone_name}
+                          </h3>
+                          {isLocked && (
+                            <button 
+                              onClick={() => setSelectedZoneInfo(null)}
+                              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '12px', padding: '2px 4px' }}
+                              title="Clear Selection"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                        <hr style={{ border: 'none', height: '1px', background: 'var(--border-color)', margin: '8px 0' }} />
+                        
+                        {/* Live active shoppers overlay */}
+                        <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-emerald)', animation: 'pulse 1.5s infinite' }} />
+                          <span>Shoppers inside: <strong>{zoneOccupancy[activeZone.zone_id] || 0}</strong></span>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                          <div>
+                            <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Daily Visits</div>
+                            <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff', marginTop: '2px' }}>
+                              {activeZone.visits || 0}
+                            </div>
+                          </div>
+                          <div>
+                            <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Avg Dwell</div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
+                              {activeZone.avg_dwell_minutes ? `${activeZone.avg_dwell_minutes.toFixed(1)}m` : '0.0m'}
+                            </div>
                           </div>
                         </div>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Dwell Time</div>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
-                            {selectedZoneInfo.avg_dwell_minutes ? `${selectedZoneInfo.avg_dwell_minutes.toFixed(1)}m` : '0m'}
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                          <div>
+                            <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Conversion</div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-emerald)', marginTop: '2px' }}>
+                              {activeIntel ? `${activeIntel.conversion_pct.toFixed(1)}%` : 
+                               activeZone.visits ? `${((activeZone.conversions / activeZone.visits) * 100).toFixed(1)}%` : '0.0%'}
+                            </div>
+                          </div>
+                          <div>
+                            <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Contribution</div>
+                            <div style={{ fontSize: '13px', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>
+                              ₹{(activeZone.revenue_influence || 0).toLocaleString()}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Conversions</div>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-emerald)', marginTop: '2px' }}>{selectedZoneInfo.conversions || 0}</div>
+                        <div style={{ marginBottom: '8px' }}>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned Representative</div>
+                          <div style={{ fontSize: '11px', fontWeight: 600, color: '#e9d5ff', marginTop: '2px' }}>{activeZone.staff}</div>
                         </div>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Abandonment</div>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-rose)', marginTop: '2px' }}>{selectedZoneInfo.abandonment || 0}</div>
-                        </div>
-                      </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Revenue Share</div>
-                          <div style={{ fontSize: '13px', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>
-                            ₹{(selectedZoneInfo.revenue_influence || 0).toLocaleString()}
+                        <div style={{ marginBottom: '10px' }}>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Promotion</div>
+                          <div style={{ fontSize: '9.5px', color: 'var(--accent-emerald)', fontWeight: 600, marginTop: '2px', lineHeight: '1.2' }}>{activeZone.promo}</div>
+                        </div>
+
+                        {/* AI Zone Intelligence Section */}
+                        {activeIntel ? (
+                          <div style={{ background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.2)', borderRadius: '10px', padding: '10px', marginTop: '4px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                              <span style={{ fontSize: '9px', color: 'var(--accent-purple)', fontWeight: 800, textTransform: 'uppercase' }}>💡 AI Zone Intel</span>
+                              <ConfidencePill score={activeIntel.evidence_package?.confidence?.score} level={activeIntel.evidence_package?.confidence?.level} />
+                            </div>
+                            
+                            <div style={{ marginBottom: '6px' }}>
+                              <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase' }}>AI Insight</div>
+                              <p style={{ fontSize: '10px', color: '#fff', margin: '2px 0 0 0', lineHeight: '1.4', fontWeight: 500 }}>{activeIntel.ai_insight}</p>
+                            </div>
+
+                            <div style={{ marginBottom: '6px' }}>
+                              <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase' }}>Revenue Opportunity</div>
+                              <div style={{ fontSize: '12px', color: '#fbbf24', fontWeight: 700, margin: '2px 0 0 0' }}>
+                                ₹{activeIntel.revenue_opportunity.toLocaleString()}
+                              </div>
+                            </div>
+
+                            <div style={{ marginBottom: '8px' }}>
+                              <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase' }}>Recommended Action</div>
+                              <div style={{ fontSize: '9.5px', color: 'var(--accent-emerald)', fontWeight: 700, marginTop: '2px', lineHeight: '1.3' }}>
+                                → {activeIntel.suggested_action}
+                              </div>
+                            </div>
+
+                            <EvidenceCard evidencePackage={activeIntel.evidence_package} defaultOpen={false} />
                           </div>
-                        </div>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Queue Interacts</div>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#60a5fa', marginTop: '2px' }}>
-                            {selectedZoneInfo.zone_id === 'BILLING' ? (metrics?.current_queue_depth || 0) : '0'}
+                        ) : (
+                          <div style={{ background: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.25)', padding: '10px', borderRadius: '10px', marginTop: '4px', textAlign: 'center' }}>
+                            <div style={{ fontSize: '9px', color: 'var(--accent-purple)', textTransform: 'uppercase', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                              <span style={{ display: 'inline-block', width: '8px', height: '8px', border: '1.5px solid var(--accent-purple)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+                              Analyzing Telemetry...
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
-
-                      <div style={{ marginBottom: '10px' }}>
-                        <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned Representative</div>
-                        <div style={{ fontSize: '11px', fontWeight: 600, color: '#e9d5ff', marginTop: '2px' }}>
-                          {selectedZoneInfo.staff}
-                        </div>
-                      </div>
-
-                      <div style={{ marginBottom: '10px' }}>
-                        <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Promotion</div>
-                        <div style={{ fontSize: '9.5px', color: 'var(--accent-emerald)', fontWeight: 600, marginTop: '2px', lineHeight: '1.2' }}>
-                          {selectedZoneInfo.promo}
-                        </div>
-                      </div>
-
-                      <div style={{ background: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.25)', padding: '8px', borderRadius: '8px' }}>
-                        <div style={{ fontSize: '8px', color: 'var(--accent-purple)', textTransform: 'uppercase', fontWeight: 700 }}>💡 AI Recommendation</div>
-                        <p style={{ fontSize: '9.5px', color: '#fff', margin: '4px 0 0 0', lineHeight: '1.3', fontWeight: 500 }}>
-                          {selectedZoneInfo.zone_id === 'BILLING' ? "Deploy cashier register #2 immediately to reduce queue abandonment loss." :
-                           selectedZoneInfo.zone_id === 'SKINCARE' ? "Reposition visual display stands near front bay and trigger B2G2 sheet mask signs." :
-                           selectedZoneInfo.zone_id === 'FRAGRANCE' ? "Cold spot. Introduce visual banner stand and deploy tester sampling reps." :
-                           selectedZoneInfo.zone_id === 'MAKEUP' ? "Promote trending lip tint bays to browsing customers to increase buy-through." :
-                           selectedZoneInfo.zone_id === 'BATH_BODY' ? "Introduce bundle packs (buy 2 get 1) to cross-sell bath lotions." :
-                           selectedZoneInfo.zone_id === 'HAIR' ? "Offer live hair-styling consultation during peak footfall hours." :
-                           "Reposition slow-turn SKU segments to corridors with higher footfall."}
-                        </p>
-                      </div>
-                    </div>
-                  ) : hoveredZone ? (
-                    <div className="animate-slide">
-                      <h3 style={{ fontSize: '13px', color: 'var(--accent-purple)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        📍 {hoveredZone.name}
-                      </h3>
-                      <hr style={{ border: 'none', height: '1px', background: 'var(--border-color)', margin: '12px 0' }} />
-                      
-                      <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Customers</div>
-                        <div style={{ fontSize: '20px', fontWeight: 800, color: '#fff', marginTop: '2px' }}>{hoveredZone.visitors}</div>
-                      </div>
-
-                      <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Average Dwell Time</div>
-                        <div style={{ fontSize: '15px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
-                          {hoveredZone.dwell ? `${hoveredZone.dwell.toFixed(1)}m` : '0m'}
-                        </div>
-                      </div>
-
-                      <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned Team</div>
-                        <div style={{ fontSize: '12px', fontWeight: 600, color: '#e9d5ff', marginTop: '2px' }}>
-                          {hoveredZone.staff}
-                        </div>
-                      </div>
-
-                      <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Promotion</div>
-                        <div style={{ fontSize: '11px', color: 'var(--accent-emerald)', fontWeight: 500, marginTop: '2px', lineHeight: '1.3' }}>
-                          {hoveredZone.promo}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{ height: '300px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center', padding: '10px' }}>
-                      <div style={{ fontSize: '28px', marginBottom: '8px' }}>🖱</div>
-                      <p style={{ fontSize: '11px', lineHeight: '1.4' }}>Click or hover over any zone on the store layout to display dynamic coverage assistance details and conversion metrics.</p>
-                      {selectedJourneyVid && (
-                        <div style={{ marginTop: '16px', color: 'var(--accent-purple)', fontSize: '10px', fontWeight: 600 }}>
-                          * Customer Journey Trail ({selectedJourneyVid}) is drawn on the map.
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             )}
@@ -2226,7 +2416,7 @@ export default function DashboardPage() {
                     </h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {(() => {
-                        const suffix = selectedStore === 'STORE_MUM_001' ? '_02' : '_01';
+                        const suffix = selectedStore === 'store_2' ? '_02' : '_01';
                         const cameraList = [
                           { id: `CAM_ENTRY${suffix}`, name: 'Main Entrance Feed', desc: 'Threshold entry/exit logging' },
                           { id: `CAM_FLOOR${suffix}`, name: 'Product Floor Feed', desc: 'Assist zones: Makeup/Skin' },
@@ -2257,7 +2447,7 @@ export default function DashboardPage() {
                     </h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {(() => {
-                        const suffix = selectedStore === 'STORE_MUM_001' ? '_02' : '_01';
+                        const suffix = selectedStore === 'store_2' ? '_02' : '_01';
                         const cameraList = [
                           { id: `CAM_ENTRY${suffix}`, name: 'Entry' },
                           { id: `CAM_FLOOR${suffix}`, name: 'Floor' },
@@ -2366,6 +2556,304 @@ export default function DashboardPage() {
             </div>
           </div>
 
+          {/* AI Store Opportunity Radar Card */}
+          <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-purple)', marginTop: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h2 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', margin: 0 }}>
+                🔮 AI Store Opportunity Radar
+              </h2>
+              {aiHealth && (
+                <span className="badge badge-purple" style={{ fontSize: '9.5px', fontWeight: 800 }}>
+                  Confidence Score: {((aiHealth.confidence_score || 0.95) * 100).toFixed(0)}%
+                </span>
+              )}
+            </div>
+
+            {revenueLeakage && heatmap && staffScoreboard.length > 0 && actionCenter ? (() => {
+              const leakages = revenueLeakage.leakages || [];
+              const topLeakage = leakages[0];
+              const totalRecoverable = revenueLeakage.recoverable_revenue || 0;
+
+              // Heatmap calculations
+              const sortedZones = heatmap.zones ? [...heatmap.zones].filter(z => z.zone_id !== 'BILLING').sort((a,b) => b.revenue_influence - a.revenue_influence) : [];
+              const bestZone = sortedZones[0];
+              
+              const conversionZones = heatmap.zones ? [...heatmap.zones].filter(z => z.zone_id !== 'BILLING' && z.visits > 0).sort((a,b) => (a.conversions / a.visits) - (b.conversions / b.visits)) : [];
+              const weakestZone = conversionZones[0];
+              const weakestZoneConvPct = weakestZone ? (weakestZone.conversions / weakestZone.visits) * 100 : 0;
+
+              // Action calculations
+              const recommendations = actionCenter.recommendations || [];
+              const activeRecs = recommendations.filter(r => r.revenue_recovery > 0);
+              const topAction = activeRecs.length > 0 ? [...activeRecs].sort((a,b) => b.revenue_recovery - a.revenue_recovery)[0] : null;
+
+              // Best salesperson
+              const topRep = staffScoreboard[0];
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  
+                  {/* Two Column Grid for Key Metrics */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    
+                    {/* Top Revenue Opportunity */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(16, 185, 129, 0.03)', border: '1px solid rgba(16, 185, 129, 0.1)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-emerald)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        🎯 Top Revenue Opportunity
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {topAction ? topAction.title : "Lobby Assistance Optimization"}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        Estimated Recovery: <strong style={{ color: 'var(--accent-emerald)' }}>₹{topAction ? topAction.revenue_recovery.toLocaleString() : totalRecoverable.toLocaleString()}</strong>
+                      </span>
+                    </div>
+
+                    {/* Top Risk */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(244, 63, 94, 0.03)', border: '1px solid rgba(244, 63, 94, 0.1)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-rose)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        ⚠️ Top Risk
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {topLeakage ? topLeakage.issue_name : "Billing Queue Abandonment"}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        Estimated Loss: <strong style={{ color: 'var(--accent-rose)' }}>₹{topLeakage ? topLeakage.estimated_loss_daily.toLocaleString() : "0"}</strong>
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Zone Performance Row */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    
+                    {/* Best Performing Zone */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        ⭐ Best Performing Zone
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '4px' }}>
+                        {bestZone ? bestZone.zone_name : "Skincare & Treatments"}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        Revenue: <strong style={{ color: '#fff' }}>₹{bestZone ? bestZone.revenue_influence.toLocaleString() : "0"}</strong>
+                      </span>
+                    </div>
+
+                    {/* Weakest Zone */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        📉 Weakest Zone
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '4px' }}>
+                        {weakestZone ? weakestZone.zone_name : "Fragrance"}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        Conversion: <strong style={{ color: 'var(--accent-rose)' }}>{weakestZoneConvPct.toFixed(1)}%</strong>
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Operational Details Box */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', background: 'rgba(168,85,247,0.03)', border: '1px solid rgba(168,85,247,0.12)', borderRadius: '8px' }}>
+                    
+                    {/* Highest Performing Associate */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Highest Performing Associate</span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff' }}>
+                        👤 {topRep ? topRep.name : "N/A"} <span style={{ color: 'var(--accent-emerald)', marginLeft: '4px' }}>(₹{topRep ? topRep.revenue.toLocaleString() : "0"})</span>
+                      </span>
+                    </div>
+
+                    {/* Most Valuable Recommended Action */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '6px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-purple)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        💡 Most Valuable Recommended Action
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
+                        {topAction ? topAction.title : "Standard Operations"}
+                      </span>
+                      <p style={{ fontSize: '10.5px', color: 'var(--text-secondary)', margin: '2px 0 0 0', lineHeight: '1.4' }}>
+                        {topAction ? topAction.reasoning : "Clear queues and maintain active floor support corridors."}
+                      </p>
+                    </div>
+
+                    {/* Expected Business Impact */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Expected Business Impact</span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-emerald)' }}>
+                        {topAction ? `+${topAction.improvement_pct}% clearance rate / ₹${topAction.revenue_recovery.toLocaleString()} recovery potential` : "Maintain baseline store operations"}
+                      </span>
+                    </div>
+
+                    {/* Confidence Score */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Confidence Score</span>
+                      <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-purple)' }}>
+                        {((aiHealth?.confidence_score || 0.95) * 100).toFixed(0)}%
+                      </span>
+                    </div>
+
+                  </div>
+
+                </div>
+              );
+            })() : (
+              <div style={{ color: 'var(--text-muted)', fontSize: '11px', textAlign: 'center', padding: '10px' }}>
+                Analyzing store opportunities...
+              </div>
+            )}
+          </div>
+
+          {/* AI Impact & Recovery Tracker Card */}
+          <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-emerald)', marginTop: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h2 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', margin: 0 }}>
+                🚀 AI Impact & Recovery Tracker
+              </h2>
+              {aiHealth && (
+                <span className="badge badge-emerald" style={{ fontSize: '9.5px', fontWeight: 800 }}>
+                  Confidence Score: {((aiHealth.confidence_score || 0.95) * 100).toFixed(0)}%
+                </span>
+              )}
+            </div>
+
+            {actionCenter && heatmap && staffScoreboard.length > 0 ? (() => {
+              const recommendations = actionCenter.recommendations || [];
+              
+              // Executed metrics
+              const totalActions = recommendations.length;
+              const executedActionsCount = recommendations.filter(r => executedActionTitles.includes(r.title)).length;
+              
+              // Revenue recovered
+              const revenueRecovered = recommendations
+                .filter(r => executedActionTitles.includes(r.title))
+                .reduce((acc, curr) => acc + curr.revenue_recovery, 0);
+
+              // Conversion lift
+              const conversionLift = recommendations
+                .filter(r => executedActionTitles.includes(r.title))
+                .reduce((acc, curr) => acc + curr.improvement_pct, 0);
+
+              // Queue wait reduction: derive wait time reduction from counter/billing actions
+              const queueActionExecuted = recommendations
+                .filter(r => executedActionTitles.includes(r.title))
+                .some(r => r.title.toLowerCase().includes("counter") || r.title.toLowerCase().includes("billing") || r.title.toLowerCase().includes("checkout"));
+              
+              const queueTimeReduced = queueActionExecuted && queueForecast
+                ? Math.round(queueForecast.avg_clearance_time_seconds * 0.45)
+                : queueActionExecuted ? 90 : 0;
+
+              // Additional purchases: Revenue / AOV (Default to 1872 or daily summary basket)
+              const avgBasketValue = dailySummary && dailySummary.revenue && dailySummary.visitors
+                ? (dailySummary.revenue / dailySummary.visitors || 1872)
+                : 1872;
+              const additionalPurchases = Math.round(revenueRecovered / avgBasketValue);
+
+              // Best performing executed action
+              const executedRecs = recommendations.filter(r => executedActionTitles.includes(r.title));
+              const bestAction = executedRecs.length > 0
+                ? [...executedRecs].sort((a,b) => b.revenue_recovery - a.revenue_recovery)[0].title
+                : "None (Awaiting Execution)";
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  
+                  {/* Row 1: KPI Stats Grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    
+                    {/* Revenue Recovered Today */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '12px 10px', background: 'rgba(16, 185, 129, 0.03)', border: '1px solid rgba(16, 185, 129, 0.1)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-emerald)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        💰 Revenue Recovered Today
+                      </span>
+                      <strong style={{ fontSize: '20px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace' }}>
+                        ₹{revenueRecovered.toLocaleString()}
+                      </strong>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        From active leakages resolved
+                      </span>
+                    </div>
+
+                    {/* Conversion Lift */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '12px 10px', background: 'rgba(168, 85, 247, 0.03)', border: '1px solid rgba(168, 85, 247, 0.1)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-purple)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        📈 Conversion Lift
+                      </span>
+                      <strong style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-purple)', marginTop: '6px', fontFamily: 'monospace' }}>
+                        +{conversionLift.toFixed(1)}%
+                      </strong>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Funnel improvement lift
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Row 2: Secondary Outcomes Grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    
+                    {/* Queue Time Reduced */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        ⏱ Queue Time Reduced
+                      </span>
+                      <strong style={{ fontSize: '15px', fontWeight: 800, color: '#fff', marginTop: '4px', fontFamily: 'monospace' }}>
+                        {queueTimeReduced > 0 ? `-${queueTimeReduced} sec` : '0 sec'}
+                      </strong>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Checkout wait time optimized
+                      </span>
+                    </div>
+
+                    {/* Additional Purchases Influenced */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        🛒 Additional Purchases Influenced
+                      </span>
+                      <strong style={{ fontSize: '15px', fontWeight: 800, color: '#fff', marginTop: '4px', fontFamily: 'monospace' }}>
+                        {additionalPurchases}
+                      </strong>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Basket tickets attributed
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Summary & Executed Actions Box */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', background: 'rgba(16,185,129,0.02)', border: '1px solid rgba(16,185,129,0.1)', borderRadius: '8px' }}>
+                    
+                    {/* AI Recommendations Executed */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>🎯 AI Recommendations Executed</span>
+                      <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-emerald)' }}>
+                        {executedActionsCount} / {totalActions}
+                      </span>
+                    </div>
+
+                    {/* Best Performing AI Action */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        🏆 Best Performing AI Action
+                      </span>
+                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#fff', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {bestAction}
+                      </span>
+                    </div>
+
+                  </div>
+
+                </div>
+              );
+            })() : (
+              <div style={{ color: 'var(--text-muted)', fontSize: '11px', textAlign: 'center', padding: '10px' }}>
+                Analyzing store business outcomes...
+              </div>
+            )}
+          </div>
+
         </div>
 
         {/* RIGHT COLUMN: Funnels, Journeys, Anomalies, Tickers (4/12 wide) */}
@@ -2389,6 +2877,21 @@ export default function DashboardPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-secondary)' }}>
                   <span>Trend: <strong style={{ color: aiHealth.trend === 'UPWARD' ? 'var(--accent-emerald)' : aiHealth.trend === 'DOWNWARD' ? 'var(--accent-rose)' : 'var(--accent-indigo)' }}>{aiHealth.trend}</strong></span>
                   <span>Confidence: <strong>{(aiHealth.confidence_score * 100).toFixed(0)}%</strong></span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.18)', padding: '10px', borderRadius: '8px', margin: '4px 0' }}>
+                  <div>
+                    <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Revenue Opportunity</div>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>
+                      ₹{(aiHealth.revenue_opportunity || 0).toLocaleString()} <span style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-secondary)' }}>Recoverable</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>AI Insight</div>
+                    <p style={{ fontSize: '10.5px', color: '#fff', margin: '2px 0 0 0', lineHeight: '1.4', fontWeight: 500 }}>
+                      {aiHealth.ai_insight}
+                    </p>
+                  </div>
                 </div>
                 
                 <p style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: '1.4', margin: '4px 0' }}>
@@ -2980,6 +3483,149 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Explain Metric Modal */}
+      {isExplainOpen && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(10px)'
+        }}>
+          <div className="glass-panel animate-slide" style={{ width: '600px', maxHeight: '85vh', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden' }}>
+            {/* Modal Header */}
+            <div style={{ padding: '20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ fontSize: '15px', color: '#fff', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                🔬 Explainable AI Metric Analysis
+              </h3>
+              <button 
+                onClick={() => setIsExplainOpen(false)}
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: '22px', cursor: 'pointer' }}
+              >
+                ×
+              </button>
+            </div>
+            
+            {/* Modal Content */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {explainLoading ? (
+                <div style={{ height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+                  Loading explanation metrics...
+                </div>
+              ) : explainMetric ? (
+                explainMetric.error ? (
+                  <div style={{ color: 'var(--accent-rose)', textAlign: 'center', padding: '20px' }}>
+                    {explainMetric.message}
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-purple)', textTransform: 'uppercase' }}>
+                        Metric: {explainMetric.metric_name?.replace(/_/g, ' ')}
+                      </span>
+                      {explainMetric.evidence_package?.confidence && (
+                        <ConfidencePill 
+                          score={explainMetric.evidence_package.confidence.score} 
+                          level={explainMetric.evidence_package.confidence.level} 
+                        />
+                      )}
+                    </div>
+                    
+                    <p style={{ fontSize: '13px', color: '#fff', lineHeight: '1.6', margin: '0 0 16px 0', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                      {explainMetric.answer}
+                    </p>
+
+                    {explainMetric.evidence_package ? (
+                      <EvidenceCard evidencePackage={explainMetric.evidence_package} defaultOpen={true} />
+                    ) : (
+                      <>
+                        <div style={{ marginBottom: '12px' }}>
+                          <h4 style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>Raw Evidence</h4>
+                          <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '11px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                            {explainMetric.evidence?.map((item, idx) => (
+                              <li key={idx}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        {explainMetric.reasoning_chain && explainMetric.reasoning_chain.length > 0 && (
+                          <div style={{ marginBottom: '12px' }}>
+                            <h4 style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>Reasoning Steps</h4>
+                            <ol style={{ margin: 0, paddingLeft: '16px', fontSize: '11px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
+                              {explainMetric.reasoning_chain.map((step, idx) => (
+                                <li key={idx}>{step}</li>
+                              ))}
+                            </ol>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )
+              ) : (
+                <div style={{ color: 'var(--text-muted)', textAlign: 'center' }}>No metric selected.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Premium Glassmorphic Footer & Creator Profile */}
+      <footer className="glass-panel" style={{ marginTop: '40px', padding: '24px', borderTop: '4px solid var(--accent-purple)', background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.02), rgba(17,19,31,0.85))' }}>
+        <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          
+          {/* Left Block: Avatar & Short Info */}
+          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', minWidth: '280px', flex: '1' }}>
+            <div style={{ position: 'relative', width: '60px', height: '60px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--accent-purple), var(--accent-indigo))', padding: '2px', boxShadow: '0 0 15px rgba(168,85,247,0.3)' }}>
+              <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#131520', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                <span style={{ fontSize: '20px', fontWeight: 900, background: 'linear-gradient(to right, #a855f7, #6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>US</span>
+              </div>
+              <div style={{ position: 'absolute', bottom: '0', right: '0', width: '14px', height: '14px', borderRadius: '50%', background: '#10b981', border: '2px solid #131520', boxShadow: '0 0 5px #10b981' }} title="Lead Architect Online" />
+            </div>
+            <div>
+              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#fff', margin: 0, letterSpacing: '-0.01em' }}>Ujjwal Saini</h3>
+              <p style={{ fontSize: '11px', color: 'var(--accent-purple)', fontWeight: 700, margin: '2px 0 0 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Founder, Lead Engineer & System Architect
+              </p>
+              <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
+                <a href="https://ujjwalsaini.vercel.app/" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} onMouseEnter={(e) => e.target.style.color = '#fff'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
+                  🌐 Portfolio
+                </a>
+                <a href="https://github.com/UjjwalSaini07" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} onMouseEnter={(e) => e.target.style.color = '#fff'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
+                  🐙 GitHub
+                </a>
+                <a href="https://linkedin.com/in/ujjwalsaini07" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} onMouseEnter={(e) => e.target.style.color = '#fff'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
+                  🔗 LinkedIn
+                </a>
+                <a href="https://x.com/UjjwalSx007" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} onMouseEnter={(e) => e.target.style.color = '#fff'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
+                  🐦 Twitter
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Block: Creator Bio & Stack */}
+          <div style={{ flex: '2', minWidth: '320px' }}>
+            <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
+              Passionate Full-Stack Engineer specializing in AI-powered systems, computer vision, real-time analytics, and scalable platform architecture. Focused on building production-grade solutions that transform raw operational data into actionable business intelligence. Hey, I'm Ujjwal — a creative full-stack developer with a deep love for design, motion, and digital storytelling. I bring bold ideas to life through stunning interfaces and seamless user experiences, always chasing clarity in every interaction.
+            </p>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>MERN Stack</span>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>Computer Vision</span>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>AI Systems</span>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>Real-time Analytics</span>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>Scale & Performance</span>
+            </div>
+          </div>
+
+        </div>
+        
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.03)', marginTop: '16px', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+            © 2026 VisionRetail IQ. All rights reserved.
+          </span>
+          <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            Designed & Engineered with ❤️ by <strong style={{ color: '#fff' }}>Ujjwal Saini</strong>
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
+

@@ -7,7 +7,7 @@
 #   6. date_str parameter filters by date correctly
 #
 # CHANGES MADE:
-#   - Used STORE_BLR_002 as primary store per schema spec
+#   - Used store_1 as primary store per schema spec
 #   - Used ASGITransport instead of deprecated app= parameter in httpx
 #   - Added unique store IDs per test to avoid cross-test contamination
 #   - Verified as_of field is present in response
@@ -27,7 +27,7 @@ from main import app
 def make_event(**overrides):
     base = {
         "event_id": str(uuid.uuid4()),
-        "store_id": "STORE_BLR_002",
+        "store_id": "store_1",
         "camera_id": "CAM_ENTRY_01",
         "visitor_id": "VIS_abc123",
         "event_type": "ENTRY",

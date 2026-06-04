@@ -46,7 +46,7 @@ def _ts(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 def _get_cams(store_id: str):
-    suffix = "_01" if store_id == "STORE_BLR_002" else "_02"
+    suffix = "_01" if store_id == "store_1" else "_02"
     return {
         "entry": f"CAM_ENTRY{suffix}",
         "floor": f"CAM_FLOOR{suffix}",
@@ -157,7 +157,7 @@ def _simulate_session(store_id, visitor_id, entry_time, zones, sub_cat,
 
     return events
 
-def generate_seed_events(target_date=None, store_id="STORE_BLR_002") -> List[dict]:
+def generate_seed_events(target_date=None, store_id="store_1") -> List[dict]:
     """Generate dynamic seed events for the specified store."""
     random.seed()
     if target_date is None:
@@ -197,7 +197,7 @@ def generate_seed_events(target_date=None, store_id="STORE_BLR_002") -> List[dic
                 salesperson_id = int(row.get("salesperson_id", 0) or 0)
                 
                 # Apply store specific offsets to separate dataset values
-                if store_id == "STORE_MUM_001":
+                if store_id == "store_2":
                     amount = round(amount * 1.15, 2)
                     salesperson_id = (salesperson_id % 5) + 2001
                 
@@ -277,7 +277,7 @@ def generate_seed_events(target_date=None, store_id="STORE_BLR_002") -> List[dic
         ))
 
     # Staff sessions
-    if store_id == "STORE_MUM_001":
+    if store_id == "store_2":
         staff = [(2001, "Aarav Sharma"), (2002, "Ishita Patel"),
                  (2003, "Rohan Deshmukh"), (2004, "Ananya Sen"), (2005, "Kabir Sen")]
     else:

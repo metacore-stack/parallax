@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
-STORE_ID = "STORE_BLR_002"
+STORE_ID = "store_1"
 IST = timezone(timedelta(hours=5, minutes=30))
 
 # Real Brigade staff employee codes — these generate is_staff=True events
@@ -89,7 +89,7 @@ def load_pos_data(csv_path: str) -> list:
                     "brand_type": row.get("brand_type", "PB").strip(),
                     "total_amount": float(row.get("total_amount", 0) or 0),
                     "offer_name": row.get("offer_name", "").strip(),
-                    "store_id": "STORE_BLR_002",
+                    "store_id": "store_1",
                 })
             except Exception as e:
                 pass

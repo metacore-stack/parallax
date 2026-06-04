@@ -159,8 +159,14 @@ async def get_store_metrics(
         supporting_sample_size=sample_size
     )
 
+    from config import get_store_info
+    store_info = get_store_info(store_id)
+
     metrics_res = StoreMetrics(
         store_id=store_id,
+        store_name=store_info.get("store_name"),
+        store_location=store_info.get("store_location"),
+        city=store_info.get("city"),
         date=target_date,
         unique_visitors=unique_visitors,
         conversion_rate=round(max(0.0, conversion_rate), 4),

@@ -38,7 +38,7 @@ async def test_simulator_control_overrides():
         d1 = r1.json()
         assert d1["status"] == "ok"
         assert d1["simulator_state"]["overrides"]["trigger_queue_spike"] is True
-        assert sim_state.trigger_queue_spike.get("STORE_BLR_002") is True
+        assert sim_state.trigger_queue_spike.get("store_1") is True
 
         # 2. Trigger conversion drop
         r2 = await c.post("/simulator/control", json={"action": "trigger_conversion_drop"})
@@ -46,7 +46,7 @@ async def test_simulator_control_overrides():
         d2 = r2.json()
         assert d2["status"] == "ok"
         assert d2["simulator_state"]["overrides"]["trigger_conversion_drop"] is True
-        assert sim_state.trigger_conversion_drop.get("STORE_BLR_002") is True
+        assert sim_state.trigger_conversion_drop.get("store_1") is True
 
         # 3. Freeze a specific zone (Dead Zone)
         r3 = await c.post("/simulator/control", json={"action": "freeze_zone", "zone_id": "FRAGRANCE"})
@@ -54,7 +54,7 @@ async def test_simulator_control_overrides():
         d3 = r3.json()
         assert d3["status"] == "ok"
         assert d3["simulator_state"]["overrides"]["frozen_dead_zone"] == "FRAGRANCE"
-        assert sim_state.frozen_dead_zone.get("STORE_BLR_002") == "FRAGRANCE"
+        assert sim_state.frozen_dead_zone.get("store_1") == "FRAGRANCE"
 
         # 4. Reset overrides
         r4 = await c.post("/simulator/control", json={"action": "reset"})
@@ -64,9 +64,9 @@ async def test_simulator_control_overrides():
         assert d4["simulator_state"]["overrides"]["trigger_queue_spike"] is False
         assert d4["simulator_state"]["overrides"]["trigger_conversion_drop"] is False
         assert d4["simulator_state"]["overrides"]["frozen_dead_zone"] is None
-        assert sim_state.trigger_queue_spike.get("STORE_BLR_002") is False
-        assert sim_state.trigger_conversion_drop.get("STORE_BLR_002") is False
-        assert sim_state.frozen_dead_zone.get("STORE_BLR_002") is None
+        assert sim_state.trigger_queue_spike.get("store_1") is False
+        assert sim_state.trigger_conversion_drop.get("store_1") is False
+        assert sim_state.frozen_dead_zone.get("store_1") is None
 
 
 @pytest.mark.asyncio

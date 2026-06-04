@@ -52,7 +52,7 @@ def _get_known_stores() -> list:
                 cfg = json.load(f)
             _KNOWN_STORES_cache = [s["store_id"] for s in cfg.get("stores", [])]
         except Exception:
-            _KNOWN_STORES_cache = ["STORE_BLR_002"]
+            _KNOWN_STORES_cache = ["store_1"]
 
     return _KNOWN_STORES_cache
 
@@ -74,11 +74,16 @@ async def get_health(db: AsyncSession = Depends(get_db)):
         db_ok = False
         store_rows = {}
 
+    from config import get_store_info
     for store_id in _get_known_stores():
+        store_info = get_store_info(store_id)
         last_ts_str = store_rows.get(store_id)
         if not last_ts_str:
             stores_health.append(StoreHealthItem(
                 store_id=store_id,
+                store_name=store_info.get("store_name"),
+                store_location=store_info.get("store_location"),
+                city=store_info.get("city"),
                 status="offline",
                 last_event_timestamp=None,
                 lag_minutes=None,
@@ -103,6 +108,9 @@ async def get_health(db: AsyncSession = Depends(get_db)):
 
         stores_health.append(StoreHealthItem(
             store_id=store_id,
+            store_name=store_info.get("store_name"),
+            store_location=store_info.get("store_location"),
+            city=store_info.get("city"),
             status=status,
             last_event_timestamp=last_ts_str,
             lag_minutes=round(lag_minutes, 2) if lag_minutes is not None else None,

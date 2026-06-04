@@ -11,7 +11,7 @@ import os
 layout = {
   "stores": [
     {
-      "store_id": "STORE_BLR_002",
+      "store_id": "store_1",
       "name": "Store 1 (Brigade Bangalore)",
       "city": "Bangalore",
       "address": "Brigade Road, Bengaluru, Karnataka 560001",
@@ -106,7 +106,7 @@ layout = {
       }
     },
     {
-      "store_id": "STORE_MUM_001",
+      "store_id": "store_2",
       "name": "Store 2 (Colaba Mumbai)",
       "city": "Mumbai",
       "address": "Colaba Causeway, Mumbai, Maharashtra 400001",

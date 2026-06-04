@@ -90,8 +90,14 @@ async def get_funnel(
         supporting_sample_size=sample_size
     )
 
+    from config import get_store_info
+    store_info = get_store_info(store_id)
+
     return FunnelResponse(
         store_id=store_id,
+        store_name=store_info.get("store_name"),
+        store_location=store_info.get("store_location"),
+        city=store_info.get("city"),
         date=target_date,
         stages=[
             FunnelStage(stage="Entry", count=entry_count, drop_off_pct=0.0),
