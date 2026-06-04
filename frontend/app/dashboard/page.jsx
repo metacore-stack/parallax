@@ -356,6 +356,16 @@ export default function DashboardPage() {
   const [explainMetric, setExplainMetric] = useState(null);
   const [explainLoading, setExplainLoading] = useState(false);
   const [demoStep, setDemoStep] = useState(0);
+  const [executedActionTitles, setExecutedActionTitles] = useState([]);
+
+  useEffect(() => {
+    if (actionCenter && actionCenter.recommendations && executedActionTitles.length === 0) {
+      const initialExecuted = actionCenter.recommendations
+        .filter(r => r.priority !== 'HIGH PRIORITY' && r.urgency !== 'IMMEDIATE')
+        .map(r => r.title);
+      setExecutedActionTitles(initialExecuted);
+    }
+  }, [actionCenter]);
 
   useEffect(() => {
     if (!selectedJourneyVid) {
@@ -450,6 +460,7 @@ export default function DashboardPage() {
     if (selectedStore) {
       const suffix = selectedStore === 'store_2' ? '_02' : '_01';
       setSelectedCamera(`CAM_FLOOR${suffix}`);
+      setExecutedActionTitles([]);
     }
   }, [selectedStore]);
 
@@ -1838,13 +1849,40 @@ export default function DashboardPage() {
                         </div>
                       )}
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', borderTop: '1px dashed rgba(255,255,255,0.05)', paddingTop: '6px', marginTop: '6px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '9px', borderTop: '1px dashed rgba(255,255,255,0.05)', paddingTop: '6px', marginTop: '6px', flexWrap: 'wrap', gap: '8px' }}>
                         <span>Lifting Potential: <strong style={{ color: 'var(--accent-emerald)' }}>+{item.improvement_pct}%</strong></span>
-                        <span style={{ display: 'flex', gap: '4px' }}>
-                          {(item.data_sources || []).map(src => (
-                            <span key={src} style={{ opacity: 0.6 }}>{src}</span>
-                          ))}
-                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <button
+                            onClick={() => {
+                              if (!executedActionTitles.includes(item.title)) {
+                                setExecutedActionTitles(prev => [...prev, item.title]);
+                              }
+                            }}
+                            disabled={executedActionTitles.includes(item.title)}
+                            style={{
+                              background: executedActionTitles.includes(item.title) ? 'rgba(16, 185, 129, 0.15)' : 'var(--accent-purple)',
+                              border: executedActionTitles.includes(item.title) ? '1px solid rgba(16, 185, 129, 0.3)' : 'none',
+                              borderRadius: '4px',
+                              color: executedActionTitles.includes(item.title) ? 'var(--accent-emerald)' : '#fff',
+                              fontSize: '8.5px',
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              cursor: executedActionTitles.includes(item.title) ? 'default' : 'pointer',
+                              boxShadow: executedActionTitles.includes(item.title) ? 'none' : '0 2px 5px rgba(168,85,247,0.25)',
+                              transition: 'all 0.2s',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.03em'
+                            }}
+                            onMouseEnter={(e) => {
+                              if (!executedActionTitles.includes(item.title)) e.target.style.opacity = 0.8;
+                            }}
+                            onMouseLeave={(e) => {
+                              if (!executedActionTitles.includes(item.title)) e.target.style.opacity = 1;
+                            }}
+                          >
+                            {executedActionTitles.includes(item.title) ? '✓ Executed' : 'Execute Action'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -2664,6 +2702,154 @@ export default function DashboardPage() {
             })() : (
               <div style={{ color: 'var(--text-muted)', fontSize: '11px', textAlign: 'center', padding: '10px' }}>
                 Analyzing store opportunities...
+              </div>
+            )}
+          </div>
+
+          {/* AI Impact & Recovery Tracker Card */}
+          <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-emerald)', marginTop: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h2 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', margin: 0 }}>
+                🚀 AI Impact & Recovery Tracker
+              </h2>
+              {aiHealth && (
+                <span className="badge badge-emerald" style={{ fontSize: '9.5px', fontWeight: 800 }}>
+                  Confidence Score: {((aiHealth.confidence_score || 0.95) * 100).toFixed(0)}%
+                </span>
+              )}
+            </div>
+
+            {actionCenter && heatmap && staffScoreboard.length > 0 ? (() => {
+              const recommendations = actionCenter.recommendations || [];
+              
+              // Executed metrics
+              const totalActions = recommendations.length;
+              const executedActionsCount = recommendations.filter(r => executedActionTitles.includes(r.title)).length;
+              
+              // Revenue recovered
+              const revenueRecovered = recommendations
+                .filter(r => executedActionTitles.includes(r.title))
+                .reduce((acc, curr) => acc + curr.revenue_recovery, 0);
+
+              // Conversion lift
+              const conversionLift = recommendations
+                .filter(r => executedActionTitles.includes(r.title))
+                .reduce((acc, curr) => acc + curr.improvement_pct, 0);
+
+              // Queue wait reduction: derive wait time reduction from counter/billing actions
+              const queueActionExecuted = recommendations
+                .filter(r => executedActionTitles.includes(r.title))
+                .some(r => r.title.toLowerCase().includes("counter") || r.title.toLowerCase().includes("billing") || r.title.toLowerCase().includes("checkout"));
+              
+              const queueTimeReduced = queueActionExecuted && queueForecast
+                ? Math.round(queueForecast.avg_clearance_time_seconds * 0.45)
+                : queueActionExecuted ? 90 : 0;
+
+              // Additional purchases: Revenue / AOV (Default to 1872 or daily summary basket)
+              const avgBasketValue = dailySummary && dailySummary.revenue && dailySummary.visitors
+                ? (dailySummary.revenue / dailySummary.visitors || 1872)
+                : 1872;
+              const additionalPurchases = Math.round(revenueRecovered / avgBasketValue);
+
+              // Best performing executed action
+              const executedRecs = recommendations.filter(r => executedActionTitles.includes(r.title));
+              const bestAction = executedRecs.length > 0
+                ? [...executedRecs].sort((a,b) => b.revenue_recovery - a.revenue_recovery)[0].title
+                : "None (Awaiting Execution)";
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  
+                  {/* Row 1: KPI Stats Grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    
+                    {/* Revenue Recovered Today */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '12px 10px', background: 'rgba(16, 185, 129, 0.03)', border: '1px solid rgba(16, 185, 129, 0.1)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-emerald)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        💰 Revenue Recovered Today
+                      </span>
+                      <strong style={{ fontSize: '20px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace' }}>
+                        ₹{revenueRecovered.toLocaleString()}
+                      </strong>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        From active leakages resolved
+                      </span>
+                    </div>
+
+                    {/* Conversion Lift */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '12px 10px', background: 'rgba(168, 85, 247, 0.03)', border: '1px solid rgba(168, 85, 247, 0.1)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-purple)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        📈 Conversion Lift
+                      </span>
+                      <strong style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-purple)', marginTop: '6px', fontFamily: 'monospace' }}>
+                        +{conversionLift.toFixed(1)}%
+                      </strong>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Funnel improvement lift
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Row 2: Secondary Outcomes Grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    
+                    {/* Queue Time Reduced */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        ⏱ Queue Time Reduced
+                      </span>
+                      <strong style={{ fontSize: '15px', fontWeight: 800, color: '#fff', marginTop: '4px', fontFamily: 'monospace' }}>
+                        {queueTimeReduced > 0 ? `-${queueTimeReduced} sec` : '0 sec'}
+                      </strong>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Checkout wait time optimized
+                      </span>
+                    </div>
+
+                    {/* Additional Purchases Influenced */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        🛒 Additional Purchases Influenced
+                      </span>
+                      <strong style={{ fontSize: '15px', fontWeight: 800, color: '#fff', marginTop: '4px', fontFamily: 'monospace' }}>
+                        {additionalPurchases}
+                      </strong>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Basket tickets attributed
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Summary & Executed Actions Box */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', background: 'rgba(16,185,129,0.02)', border: '1px solid rgba(16,185,129,0.1)', borderRadius: '8px' }}>
+                    
+                    {/* AI Recommendations Executed */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>🎯 AI Recommendations Executed</span>
+                      <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-emerald)' }}>
+                        {executedActionsCount} / {totalActions}
+                      </span>
+                    </div>
+
+                    {/* Best Performing AI Action */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        🏆 Best Performing AI Action
+                      </span>
+                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#fff', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {bestAction}
+                      </span>
+                    </div>
+
+                  </div>
+
+                </div>
+              );
+            })() : (
+              <div style={{ color: 'var(--text-muted)', fontSize: '11px', textAlign: 'center', padding: '10px' }}>
+                Analyzing store business outcomes...
               </div>
             )}
           </div>
