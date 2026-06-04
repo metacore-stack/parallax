@@ -188,6 +188,9 @@ class HealthResponse(BaseModel):
     uptime_seconds: float
     stores: List[StoreHealthItem]
     db_ok: bool
+    redis_ok: bool = False
+    redis_latency_ms: Optional[float] = None
+    environment: str = "production"
     version: str
     processing_latency_ms: Optional[float] = None
     event_ingestion_rate_epm: Optional[float] = None

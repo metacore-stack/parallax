@@ -3,16 +3,20 @@ GET /health — Service health check with STALE_FEED warning.
 Returns per-store status: ok | stale | offline
 STALE_FEED warning fires when last event > 10 minutes ago.
 """
+import os
+import json
+import time
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
+
 from database import get_db
 from models import HealthResponse, StoreHealthItem, CameraHealthItem
-from config import settings
-from datetime import datetime, timezone, timedelta
-import time
-from pathlib import Path
-import json
+from config import settings, get_store_info, STORE_METADATA
+from utils.cache import cache
 
 router = APIRouter()
 
@@ -40,21 +44,6 @@ def _find_config_path() -> Path:
 
 
 CONFIG_PATH = _find_config_path()
-_KNOWN_STORES_cache: list | None = None
-
-
-def _get_known_stores() -> list:
-    global _KNOWN_STORES_cache
-
-    if _KNOWN_STORES_cache is None:
-        try:
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-                cfg = json.load(f)
-            _KNOWN_STORES_cache = [s["store_id"] for s in cfg.get("stores", [])]
-        except Exception:
-            _KNOWN_STORES_cache = ["store_1"]
-
-    return _KNOWN_STORES_cache
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -63,6 +52,18 @@ async def get_health(db: AsyncSession = Depends(get_db)):
     db_ok = True
     stores_health = []
     now = datetime.now(timezone.utc)
+
+    # 0. Redis Check
+    redis_ok = False
+    redis_latency = 0.0
+    if cache._connected and cache._redis_client:
+        r_start = time.time()
+        try:
+            await cache._redis_client.ping()
+            redis_ok = True
+            redis_latency = round((time.time() - r_start) * 1000, 2)
+        except Exception:
+            redis_ok = False
 
     # 1. Database and store status
     try:
@@ -74,8 +75,7 @@ async def get_health(db: AsyncSession = Depends(get_db)):
         db_ok = False
         store_rows = {}
 
-    from config import get_store_info
-    for store_id in _get_known_stores():
+    for store_id in STORE_METADATA.keys():
         store_info = get_store_info(store_id)
         last_ts_str = store_rows.get(store_id)
         if not last_ts_str:
@@ -199,7 +199,6 @@ async def get_health(db: AsyncSession = Depends(get_db)):
     ingestion_rate = 0.0
     if db_ok:
         try:
-            five_mins_ago = (now - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
             cnt_result = await db.execute(
                 text("SELECT COUNT(*) FROM events WHERE timestamp >= :cutoff"),
                 {"cutoff": five_mins_ago}
@@ -224,6 +223,9 @@ async def get_health(db: AsyncSession = Depends(get_db)):
         uptime_seconds=round(uptime, 2),
         stores=stores_health,
         db_ok=db_ok,
+        redis_ok=redis_ok,
+        redis_latency_ms=redis_latency,
+        environment=os.environ.get("ENVIRONMENT", "production"),
         version=settings.app_version,
         processing_latency_ms=round(avg_latency, 2),
         event_ingestion_rate_epm=round(ingestion_rate, 2),
