@@ -45,7 +45,7 @@ async def _seed_if_empty():
             result_today = await db.execute(
                 text("""
                     SELECT COUNT(*) FROM events 
-                    WHERE store_id = 'STORE_BLR_002' AND event_type = 'ZONE_EXIT' 
+                    WHERE store_id = 'store_1' AND event_type = 'ZONE_EXIT' 
                       AND zone_id = 'BILLING' AND timestamp LIKE :today 
                       AND metadata LIKE '%amount%'
                 """),
@@ -60,9 +60,9 @@ async def _seed_if_empty():
             if count == 0:
                 logger.info("Database empty — seeding historical Store 1 and Store 2 events")
                 # Generate events for Store 1 (Brigade Bangalore)
-                hist_events_blr = generate_seed_events(date(2026, 4, 10), "STORE_BLR_002")
+                hist_events_blr = generate_seed_events(date(2026, 4, 10), "store_1")
                 # Generate events for Store 2 (Colaba Mumbai)
-                hist_events_mum = generate_seed_events(date(2026, 4, 10), "STORE_MUM_001")
+                hist_events_mum = generate_seed_events(date(2026, 4, 10), "store_2")
                 events += hist_events_blr + hist_events_mum
                 
             if today_count < 200 or today_checkouts < 10:
@@ -75,8 +75,8 @@ async def _seed_if_empty():
                     )
                     await db.commit()
                 
-                today_events_blr = generate_seed_events(date.today(), "STORE_BLR_002")
-                today_events_mum = generate_seed_events(date.today(), "STORE_MUM_001")
+                today_events_blr = generate_seed_events(date.today(), "store_1")
+                today_events_mum = generate_seed_events(date.today(), "store_2")
                 events += today_events_blr + today_events_mum
                 
             if not events:
@@ -132,7 +132,7 @@ async def _seed_if_empty():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting VisionRetail-IQ API — Brigade Bangalore (STORE_BLR_002)")
+    logger.info("Starting VisionRetail-IQ API — Store 1 (Brigade Bangalore)")
     await init_db()
     await _seed_if_empty()
     
