@@ -26,27 +26,59 @@ logger = get_logger(__name__)
 
 
 async def _seed_if_empty():
-    """Seed the database with dynamic events on first startup if empty."""
+    """Seed the database with dynamic events on first startup if empty or if today is under-seeded."""
     try:
         from sqlalchemy import text
         from datetime import date
         async with AsyncSessionLocal() as db:
             result = await db.execute(text("SELECT COUNT(*) FROM events"))
             count = result.scalar() or 0
+            
+            # Check if today has checkout/billing exits with amount
+            today_str = date.today().isoformat()
+            result_today_total = await db.execute(
+                text("SELECT COUNT(*) FROM events WHERE timestamp LIKE :today"),
+                {"today": f"{today_str}%"}
+            )
+            today_count = result_today_total.scalar() or 0
 
-        if count == 0:
-            logger.info("Database empty — seeding with Store 1 and Store 2 events")
+            result_today = await db.execute(
+                text("""
+                    SELECT COUNT(*) FROM events 
+                    WHERE store_id = 'STORE_BLR_002' AND event_type = 'ZONE_EXIT' 
+                      AND zone_id = 'BILLING' AND timestamp LIKE :today 
+                      AND metadata LIKE '%amount%'
+                """),
+                {"today": f"{today_str}%"}
+            )
+            today_checkouts = result_today.scalar() or 0
+
+        if count == 0 or today_count < 200 or today_checkouts < 10:
             from startup_seed import generate_seed_events
             
-            # Generate events for Store 1 (Brigade Bangalore)
-            hist_events_blr = generate_seed_events(date(2026, 4, 10), "STORE_BLR_002")
-            today_events_blr = generate_seed_events(date.today(), "STORE_BLR_002")
-            
-            # Generate events for Store 2 (Colaba Mumbai)
-            hist_events_mum = generate_seed_events(date(2026, 4, 10), "STORE_MUM_001")
-            today_events_mum = generate_seed_events(date.today(), "STORE_MUM_001")
-            
-            events = hist_events_blr + today_events_blr + hist_events_mum + today_events_mum
+            events = []
+            if count == 0:
+                logger.info("Database empty — seeding historical Store 1 and Store 2 events")
+                # Generate events for Store 1 (Brigade Bangalore)
+                hist_events_blr = generate_seed_events(date(2026, 4, 10), "STORE_BLR_002")
+                # Generate events for Store 2 (Colaba Mumbai)
+                hist_events_mum = generate_seed_events(date(2026, 4, 10), "STORE_MUM_001")
+                events += hist_events_blr + hist_events_mum
+                
+            if today_count < 200 or today_checkouts < 10:
+                logger.info("Today under-seeded or lacks checkouts — clearing and seeding today's events for Store 1 and Store 2")
+                # Clear existing events for today
+                async with AsyncSessionLocal() as db:
+                    await db.execute(
+                        text("DELETE FROM events WHERE timestamp LIKE :today"),
+                        {"today": f"{today_str}%"}
+                    )
+                    await db.commit()
+                
+                today_events_blr = generate_seed_events(date.today(), "STORE_BLR_002")
+                today_events_mum = generate_seed_events(date.today(), "STORE_MUM_001")
+                events += today_events_blr + today_events_mum
+                
             if not events:
                 logger.warning("No seed events generated — POS data may be missing")
                 return
@@ -85,7 +117,6 @@ async def _seed_if_empty():
                     except Exception as e:
                         logger.warning(f"Batch insert failed: {e}")
 
-
             logger.info(f"Seeded {inserted} events into database")
 
             # Log summary
@@ -94,7 +125,7 @@ async def _seed_if_empty():
                                      and e["event_type"] == "ENTRY"})
             logger.info(f"Seed summary: {unique_customers} unique customer sessions")
         else:
-            logger.info(f"Database already has {count} events — skipping seed")
+            logger.info(f"Database already has {count} events and today has {today_count} events — skipping seed")
     except Exception as e:
         logger.warning(f"Seed failed (non-fatal): {e}")
 
