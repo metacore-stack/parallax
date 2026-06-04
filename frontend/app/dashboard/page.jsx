@@ -2518,6 +2518,156 @@ export default function DashboardPage() {
             </div>
           </div>
 
+          {/* AI Store Opportunity Radar Card */}
+          <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-purple)', marginTop: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h2 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', margin: 0 }}>
+                🔮 AI Store Opportunity Radar
+              </h2>
+              {aiHealth && (
+                <span className="badge badge-purple" style={{ fontSize: '9.5px', fontWeight: 800 }}>
+                  Confidence Score: {((aiHealth.confidence_score || 0.95) * 100).toFixed(0)}%
+                </span>
+              )}
+            </div>
+
+            {revenueLeakage && heatmap && staffScoreboard.length > 0 && actionCenter ? (() => {
+              const leakages = revenueLeakage.leakages || [];
+              const topLeakage = leakages[0];
+              const totalRecoverable = revenueLeakage.recoverable_revenue || 0;
+
+              // Heatmap calculations
+              const sortedZones = heatmap.zones ? [...heatmap.zones].filter(z => z.zone_id !== 'BILLING').sort((a,b) => b.revenue_influence - a.revenue_influence) : [];
+              const bestZone = sortedZones[0];
+              
+              const conversionZones = heatmap.zones ? [...heatmap.zones].filter(z => z.zone_id !== 'BILLING' && z.visits > 0).sort((a,b) => (a.conversions / a.visits) - (b.conversions / b.visits)) : [];
+              const weakestZone = conversionZones[0];
+              const weakestZoneConvPct = weakestZone ? (weakestZone.conversions / weakestZone.visits) * 100 : 0;
+
+              // Action calculations
+              const recommendations = actionCenter.recommendations || [];
+              const activeRecs = recommendations.filter(r => r.revenue_recovery > 0);
+              const topAction = activeRecs.length > 0 ? [...activeRecs].sort((a,b) => b.revenue_recovery - a.revenue_recovery)[0] : null;
+
+              // Best salesperson
+              const topRep = staffScoreboard[0];
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  
+                  {/* Two Column Grid for Key Metrics */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    
+                    {/* Top Revenue Opportunity */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(16, 185, 129, 0.03)', border: '1px solid rgba(16, 185, 129, 0.1)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-emerald)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        🎯 Top Revenue Opportunity
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {topAction ? topAction.title : "Lobby Assistance Optimization"}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        Estimated Recovery: <strong style={{ color: 'var(--accent-emerald)' }}>₹{topAction ? topAction.revenue_recovery.toLocaleString() : totalRecoverable.toLocaleString()}</strong>
+                      </span>
+                    </div>
+
+                    {/* Top Risk */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(244, 63, 94, 0.03)', border: '1px solid rgba(244, 63, 94, 0.1)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-rose)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        ⚠️ Top Risk
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {topLeakage ? topLeakage.issue_name : "Billing Queue Abandonment"}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        Estimated Loss: <strong style={{ color: 'var(--accent-rose)' }}>₹{topLeakage ? topLeakage.estimated_loss_daily.toLocaleString() : "0"}</strong>
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Zone Performance Row */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    
+                    {/* Best Performing Zone */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        ⭐ Best Performing Zone
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '4px' }}>
+                        {bestZone ? bestZone.zone_name : "Skincare & Treatments"}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        Revenue: <strong style={{ color: '#fff' }}>₹{bestZone ? bestZone.revenue_influence.toLocaleString() : "0"}</strong>
+                      </span>
+                    </div>
+
+                    {/* Weakest Zone */}
+                    <div style={{ display: 'flex', flexDirection: 'column', padding: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        📉 Weakest Zone
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '4px' }}>
+                        {weakestZone ? weakestZone.zone_name : "Fragrance"}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        Conversion: <strong style={{ color: 'var(--accent-rose)' }}>{weakestZoneConvPct.toFixed(1)}%</strong>
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Operational Details Box */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', background: 'rgba(168,85,247,0.03)', border: '1px solid rgba(168,85,247,0.12)', borderRadius: '8px' }}>
+                    
+                    {/* Highest Performing Associate */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Highest Performing Associate</span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff' }}>
+                        👤 {topRep ? topRep.name : "N/A"} <span style={{ color: 'var(--accent-emerald)', marginLeft: '4px' }}>(₹{topRep ? topRep.revenue.toLocaleString() : "0"})</span>
+                      </span>
+                    </div>
+
+                    {/* Most Valuable Recommended Action */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '6px' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--accent-purple)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        💡 Most Valuable Recommended Action
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
+                        {topAction ? topAction.title : "Standard Operations"}
+                      </span>
+                      <p style={{ fontSize: '10.5px', color: 'var(--text-secondary)', margin: '2px 0 0 0', lineHeight: '1.4' }}>
+                        {topAction ? topAction.reasoning : "Clear queues and maintain active floor support corridors."}
+                      </p>
+                    </div>
+
+                    {/* Expected Business Impact */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Expected Business Impact</span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-emerald)' }}>
+                        {topAction ? `+${topAction.improvement_pct}% clearance rate / ₹${topAction.revenue_recovery.toLocaleString()} recovery potential` : "Maintain baseline store operations"}
+                      </span>
+                    </div>
+
+                    {/* Confidence Score */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Confidence Score</span>
+                      <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-purple)' }}>
+                        {((aiHealth?.confidence_score || 0.95) * 100).toFixed(0)}%
+                      </span>
+                    </div>
+
+                  </div>
+
+                </div>
+              );
+            })() : (
+              <div style={{ color: 'var(--text-muted)', fontSize: '11px', textAlign: 'center', padding: '10px' }}>
+                Analyzing store opportunities...
+              </div>
+            )}
+          </div>
+
         </div>
 
         {/* RIGHT COLUMN: Funnels, Journeys, Anomalies, Tickers (4/12 wide) */}
