@@ -5,7 +5,7 @@
 #   4. VisitorTracker assigns stable visitor_id for same track_id across frames
 #   5. VisitorTracker emits REENTRY (not ENTRY) for known visitor returning
 #   6. EventEmitter sets zone_id=null for ENTRY and EXIT events
-#   7. generate_layout produces valid store_layout.json with STORE_BLR_002
+#   7. generate_layout produces valid store_layout.json with store_1
 #
 # CHANGES MADE:
 #   - Added sys.path manipulation to find pipeline modules
@@ -169,7 +169,7 @@ def test_dedup_different_track_not_duplicate():
 
 def test_tracker_stable_visitor_id():
     """Same track_id across frames must produce stable visitor_id."""
-    tracker = VisitorTracker(store_id="STORE_BLR_002")
+    tracker = VisitorTracker(store_id="store_1")
     ts = datetime.utcnow()
     bbox = [0.3, 0.1, 0.5, 0.4]
     vid1, _ = tracker.update(1, bbox, "CAM_ENTRY_01", ts, is_entry_camera=True)
@@ -181,7 +181,7 @@ def test_tracker_stable_visitor_id():
 
 def test_tracker_emits_entry_on_entry_camera():
     """First detection on entry camera should emit ENTRY event."""
-    tracker = VisitorTracker(store_id="STORE_BLR_002")
+    tracker = VisitorTracker(store_id="store_1")
     ts = datetime.utcnow()
     _, events = tracker.update(10, [0.3, 0.1, 0.5, 0.4], "CAM_ENTRY_01", ts, is_entry_camera=True)
     assert "ENTRY" in events
@@ -189,7 +189,7 @@ def test_tracker_emits_entry_on_entry_camera():
 
 def test_tracker_no_entry_on_floor_camera():
     """First detection on non-entry camera should NOT emit ENTRY."""
-    tracker = VisitorTracker(store_id="STORE_BLR_002")
+    tracker = VisitorTracker(store_id="store_1")
     ts = datetime.utcnow()
     _, events = tracker.update(20, [0.3, 0.1, 0.5, 0.4], "CAM_FLOOR_01", ts, is_entry_camera=False)
     assert "ENTRY" not in events
@@ -197,7 +197,7 @@ def test_tracker_no_entry_on_floor_camera():
 
 def test_tracker_reentry_after_exit():
     """After EXIT, same-height bbox on entry camera should emit REENTRY not ENTRY."""
-    tracker = VisitorTracker(store_id="STORE_BLR_002")
+    tracker = VisitorTracker(store_id="store_1")
     ts = datetime.utcnow()
     bbox = [0.3, 0.1, 0.5, 0.5]  # height = 0.4
 
@@ -227,7 +227,7 @@ def test_emitter_zone_null_for_entry_exit():
         emitter = EventEmitter(Path(tmppath))
         emitter.emit({
             "event_id": str(uuid.uuid4()),
-            "store_id": "STORE_BLR_002",
+            "store_id": "store_1",
             "camera_id": "CAM_ENTRY_01",
             "visitor_id": "VIS_abc123",
             "event_type": "ENTRY",
@@ -258,7 +258,7 @@ def test_emitter_low_confidence_not_suppressed():
         emitter = EventEmitter(Path(tmppath))
         emitter.emit({
             "event_id": str(uuid.uuid4()),
-            "store_id": "STORE_BLR_002",
+            "store_id": "store_1",
             "camera_id": "CAM_FLOOR_01",
             "visitor_id": "VIS_def456",
             "event_type": "ZONE_ENTER",
@@ -284,7 +284,7 @@ def test_emitter_low_confidence_not_suppressed():
 # ── store_layout.json Generation Test ────────────────────────────────────────
 
 def test_generate_layout_produces_valid_json():
-    """generate_layout.py should produce valid store_layout.json with STORE_BLR_002."""
+    """generate_layout.py should produce valid store_layout.json with store_1."""
     # Absolute path to generate_layout.py
     _pipeline_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pipeline')
     _gen_layout_path = os.path.abspath(os.path.join(_pipeline_dir, 'generate_layout.py'))
@@ -311,7 +311,7 @@ def test_generate_layout_produces_valid_json():
             assert "stores" in layout
             assert len(layout["stores"]) >= 1
             store = layout["stores"][0]
-            assert store["store_id"] == "STORE_BLR_002"
+            assert store["store_id"] == "store_1"
             assert len(store["zones"]) >= 6
             zone_ids = {z["zone_id"] for z in store["zones"]}
             for expected in ["MAKEUP", "SKINCARE", "BATH_BODY", "HAIR", "FRAGRANCE", "PERSONAL_CARE"]:
