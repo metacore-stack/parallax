@@ -312,6 +312,108 @@ pytest tests/ -v --tb=short
 pytest tests/ --cov=app --cov-report=term-missing
 ```
 
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/c8994a6b-127a-48ee-9bb0-bdd5dae2d794" alt="Dashboard Panel 1" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 1</b>
+    </td>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/e51db383-f156-4fa0-b966-969437d36140" alt="Dashboard Panel 2" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 2</b>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/85ea1dac-ad37-452a-aa93-897d656fd1f7" alt="Dashboard Panel 3" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 3</b>
+    </td>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/96a6c89a-cb9b-48f3-9f8f-b748fcbcbda0" alt="Dashboard Panel 4" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 4</b>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/d9807814-ba15-44ca-bd8b-7504b73de221" alt="Dashboard Panel 5" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 5</b>
+    </td>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/0a36efb0-44f2-4b23-abd9-5728a8ae1112" alt="Dashboard Panel 6" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 6</b>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/2f761635-f575-402d-a971-6b13d6aa8d55" alt="Dashboard Panel 7" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 7</b>
+    </td>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/56a8d750-d561-4311-bd69-840432922ba3" alt="Dashboard Panel 8" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 8</b>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/aca2d926-acf7-435d-8139-77797a93a432" alt="Dashboard Panel 9" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 9</b>
+    </td>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/9d6e4010-b9b6-486a-9f28-3d1cf4d1caad" alt="Dashboard Panel 10" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 10</b>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/0e4d72dd-84ec-4b4e-9a0a-3e16f394b3a2" alt="Dashboard Panel 11" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 11</b>
+    </td>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/ecacee09-6036-4f38-b6ab-eb5cb0dfccf2" alt="Dashboard Panel 12" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 12</b>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/0b50690d-e31c-4468-afda-8fc0be7ed2ad" alt="Dashboard Panel 13" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 13</b>
+    </td>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/9c3e79e0-ace1-4955-801b-beaeee4aa8e0" alt="Dashboard Panel 14" width="1200"/>
+      <br/>
+      <b>Dashboard Panel 14</b>
+    </td>
+  </tr>
+</table>
+
 ## 🚀 Future Roadmap
 
 Planned Enhancements:
