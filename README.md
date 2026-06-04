@@ -329,11 +329,17 @@ Planned Enhancements:
 ## 👨‍💻 Author & Lead Architect
 
 ### Ujjwal Saini
+**Founder, Lead Engineer & System Architect**
+
+Passionate Full-Stack Engineer specializing in AI-powered systems, computer vision, real-time analytics, and scalable platform architecture. Focused on building production-grade solutions that transform raw operational data into actionable business intelligence. Hey, I'm Ujjwal — a creative full-stack developer with a deep love for design, motion, and digital storytelling. I bring bold ideas to life through stunning interfaces and seamless user experiences, always chasing clarity in every interaction.
+
+My stack is MERN-focused, but my mindset is product-first. I thrive in fast-paced environments where innovation and precision matter, constantly pushing for smarter, cleaner, and faster solutions.
+
 * **Portfolio**: [ujjwalsaini.vercel.app](https://ujjwalsaini.vercel.app/)
 * **GitHub**: [@UjjwalSaini07](https://github.com/UjjwalSaini07)
 * **LinkedIn**: [@ujjwalsaini07](https://linkedin.com/in/ujjwalsaini07)
 * **Twitter/X**: [@UjjwalSx007](https://x.com/UjjwalSx007)
-* **Email**: [ujjwalsaini0007+rnp@gmail.com](mailto:ujjwalsaini0007+rnp@gmail.com)
+* **Email**: [ujjwalsaini0007+vision@gmail.com](mailto:ujjwalsaini0007+vision@gmail.com)
 
 
 ## 📜 Vision

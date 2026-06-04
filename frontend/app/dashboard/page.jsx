@@ -3380,6 +3380,66 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+      {/* Premium Glassmorphic Footer & Creator Profile */}
+      <footer className="glass-panel" style={{ marginTop: '40px', padding: '24px', borderTop: '4px solid var(--accent-purple)', background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.02), rgba(17,19,31,0.85))' }}>
+        <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          
+          {/* Left Block: Avatar & Short Info */}
+          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', minWidth: '280px', flex: '1' }}>
+            <div style={{ position: 'relative', width: '60px', height: '60px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--accent-purple), var(--accent-indigo))', padding: '2px', boxShadow: '0 0 15px rgba(168,85,247,0.3)' }}>
+              <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#131520', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                <span style={{ fontSize: '20px', fontWeight: 900, background: 'linear-gradient(to right, #a855f7, #6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>US</span>
+              </div>
+              <div style={{ position: 'absolute', bottom: '0', right: '0', width: '14px', height: '14px', borderRadius: '50%', background: '#10b981', border: '2px solid #131520', boxShadow: '0 0 5px #10b981' }} title="Lead Architect Online" />
+            </div>
+            <div>
+              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#fff', margin: 0, letterSpacing: '-0.01em' }}>Ujjwal Saini</h3>
+              <p style={{ fontSize: '11px', color: 'var(--accent-purple)', fontWeight: 700, margin: '2px 0 0 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Founder, Lead Engineer & System Architect
+              </p>
+              <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
+                <a href="https://ujjwalsaini.vercel.app/" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} onMouseEnter={(e) => e.target.style.color = '#fff'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
+                  🌐 Portfolio
+                </a>
+                <a href="https://github.com/UjjwalSaini07" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} onMouseEnter={(e) => e.target.style.color = '#fff'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
+                  🐙 GitHub
+                </a>
+                <a href="https://linkedin.com/in/ujjwalsaini07" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} onMouseEnter={(e) => e.target.style.color = '#fff'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
+                  🔗 LinkedIn
+                </a>
+                <a href="https://x.com/UjjwalSx007" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} onMouseEnter={(e) => e.target.style.color = '#fff'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
+                  🐦 Twitter
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Block: Creator Bio & Stack */}
+          <div style={{ flex: '2', minWidth: '320px' }}>
+            <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
+              Passionate Full-Stack Engineer specializing in AI-powered systems, computer vision, real-time analytics, and scalable platform architecture. Focused on building production-grade solutions that transform raw operational data into actionable business intelligence. Hey, I'm Ujjwal — a creative full-stack developer with a deep love for design, motion, and digital storytelling. I bring bold ideas to life through stunning interfaces and seamless user experiences, always chasing clarity in every interaction.
+            </p>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>MERN Stack</span>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>Computer Vision</span>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>AI Systems</span>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>Real-time Analytics</span>
+              <span className="badge badge-purple" style={{ fontSize: '9px', padding: '3px 8px' }}>Scale & Performance</span>
+            </div>
+          </div>
+
+        </div>
+        
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.03)', marginTop: '16px', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+            © 2026 VisionRetail IQ. All rights reserved.
+          </span>
+          <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            Designed & Engineered with ❤️ by <strong style={{ color: '#fff' }}>Ujjwal Saini</strong>
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
+
