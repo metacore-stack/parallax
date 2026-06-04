@@ -231,7 +231,7 @@ const demoSteps = [
     description: "CCTV feeds stream live frames to the AI pipeline. View ingestion rate (EPM), camera coverages, and live store health rankings.",
     target: "overview",
     action: (setSelectedStore) => {
-      setSelectedStore("STORE_BLR_002");
+      setSelectedStore("store_1");
     }
   },
   {
@@ -446,7 +446,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (selectedStore) {
-      const suffix = selectedStore === 'STORE_MUM_001' ? '_02' : '_01';
+      const suffix = selectedStore === 'store_2' ? '_02' : '_01';
       setSelectedCamera(`CAM_FLOOR${suffix}`);
     }
   }, [selectedStore]);
@@ -1525,9 +1525,9 @@ export default function DashboardPage() {
               benchmarks && Array.isArray(benchmarks) && benchmarks.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {benchmarks.map(b => (
-                    <div key={b.store_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '6px 8px', borderRadius: '4px', border: b.store_id === 'STORE_BLR_002' ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid transparent' }}>
-                      <div style={{ fontSize: '10px', fontWeight: 700, color: b.store_id === 'STORE_BLR_002' ? 'var(--accent-purple)' : '#fff' }}>
-                        {b.store_name} {b.store_id === 'STORE_BLR_002' ? '⭐' : ''}
+                    <div key={b.store_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '6px 8px', borderRadius: '4px', border: b.store_id === 'store_1' ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid transparent' }}>
+                      <div style={{ fontSize: '10px', fontWeight: 700, color: b.store_id === 'store_1' ? 'var(--accent-purple)' : '#fff' }}>
+                        {b.store_name} {b.store_id === 'store_1' ? '⭐' : ''}
                       </div>
                       <div style={{ display: 'flex', gap: '14px', fontSize: '10px', fontFamily: 'monospace' }}>
                         <span style={{ color: 'var(--accent-emerald)' }}>₹{b.total_gmv.toLocaleString()}</span>
@@ -1547,9 +1547,9 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {storeRankings && storeRankings.length > 0 ? (
                   storeRankings.map(r => (
-                    <div key={r.store_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '6px 8px', borderRadius: '4px', border: r.store_id === 'STORE_BLR_002' ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid transparent' }}>
-                      <div style={{ fontSize: '10px', fontWeight: 700, color: r.store_id === 'STORE_BLR_002' ? 'var(--accent-purple)' : '#fff' }}>
-                        #{r.rank} {r.store_name} {r.store_id === 'STORE_BLR_002' ? '⭐' : ''}
+                    <div key={r.store_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '6px 8px', borderRadius: '4px', border: r.store_id === 'store_1' ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid transparent' }}>
+                      <div style={{ fontSize: '10px', fontWeight: 700, color: r.store_id === 'store_1' ? 'var(--accent-purple)' : '#fff' }}>
+                        #{r.rank} {r.store_name} {r.store_id === 'store_1' ? '⭐' : ''}
                       </div>
                       <div style={{ display: 'flex', gap: '14px', fontSize: '10px', fontFamily: 'monospace' }}>
                         <span style={{ color: r.health_score >= 80 ? 'var(--accent-emerald)' : r.health_score >= 60 ? 'var(--accent-amber)' : 'var(--accent-rose)', fontWeight: 700 }}>
@@ -2388,7 +2388,7 @@ export default function DashboardPage() {
                     </h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {(() => {
-                        const suffix = selectedStore === 'STORE_MUM_001' ? '_02' : '_01';
+                        const suffix = selectedStore === 'store_2' ? '_02' : '_01';
                         const cameraList = [
                           { id: `CAM_ENTRY${suffix}`, name: 'Main Entrance Feed', desc: 'Threshold entry/exit logging' },
                           { id: `CAM_FLOOR${suffix}`, name: 'Product Floor Feed', desc: 'Assist zones: Makeup/Skin' },
@@ -2419,7 +2419,7 @@ export default function DashboardPage() {
                     </h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {(() => {
-                        const suffix = selectedStore === 'STORE_MUM_001' ? '_02' : '_01';
+                        const suffix = selectedStore === 'store_2' ? '_02' : '_01';
                         const cameraList = [
                           { id: `CAM_ENTRY${suffix}`, name: 'Entry' },
                           { id: `CAM_FLOOR${suffix}`, name: 'Floor' },
