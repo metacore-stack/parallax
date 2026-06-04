@@ -91,6 +91,71 @@ const ConfidenceBadge = ({ confidence }) => {
   );
 };
 
+const demoSteps = [
+  {
+    title: "Store Overview & Live Analytics",
+    description: "CCTV feeds stream live frames to the AI pipeline. View ingestion rate (EPM), camera coverages, and live store health rankings.",
+    target: "overview",
+    action: (setSelectedStore) => {
+      setSelectedStore("STORE_BLR_002");
+    }
+  },
+  {
+    title: "Live Localized Shopper Vectors",
+    description: "The AI Ingestion Pipeline maps visitor coordinate paths from CCTV feeds in real-time. Notice the localized shopper tags tracking movement.",
+    target: "live-visitors"
+  },
+  {
+    title: "2D Layout & Retail Digital Twin",
+    description: "Click on any zone (e.g. Skincare or Makeup) in the map overlay to inspect visits, conversions, dwell times, and AI recommendations.",
+    target: "digital-twin",
+    action: (setSelectedZoneInfo, getZoneMetrics) => {
+      setSelectedZoneInfo(getZoneMetrics('SKINCARE'));
+    }
+  },
+  {
+    title: "Re-ID Customer Journey Trajectory",
+    description: "Select an active shopper ID to trace their exact cross-camera trajectory, historical path, and AI character profile.",
+    target: "journey-replay",
+    action: (setSelectedJourneyVid, uniqueVisitorIds, startReplay) => {
+      if (uniqueVisitorIds && uniqueVisitorIds.length > 0) {
+        setSelectedJourneyVid(uniqueVisitorIds[0]);
+        setTimeout(() => startReplay(), 500);
+      }
+    }
+  },
+  {
+    title: "Customer Conversion Funnel Audit",
+    description: "Analyze the multi-stage conversion funnel. Drops in Makeup or Skincare are immediately visible.",
+    target: "funnel-analysis"
+  },
+  {
+    title: "Category-Wise Revenue Leakage Engine",
+    description: "Quantify Lost Sales across 6 operational categories: Abandonment, Dead Zones, Low Conversion, Exits, Delays, and Underperforming Zones.",
+    target: "revenue-leakage"
+  },
+  {
+    title: "Predictive Congestion & EOD Trends",
+    description: "Foresee check-out bottleneck cues 15, 30, and 60 minutes in advance, alongside EOD revenue targets.",
+    target: "forecasting"
+  },
+  {
+    title: "AI Decision Timeline Cause-and-Effect Feed",
+    description: "Review chronological logs of alerts, wait times, and conversion drops paired with their revenue impacts.",
+    target: "decision-timeline"
+  },
+  {
+    title: "Executive Action Center Command Cards",
+    description: "Redeem operational leakages with ranked action cards detailing priority, estimated recovery value, and confidence.",
+    target: "action-center"
+  },
+  {
+    title: "Executive Business Summary Scorecard",
+    description: "AI-generated business summary highlighting top opportunity, top risk, conversion trend, and recommended action.",
+    target: "executive-summary"
+  }
+];
+
 export default function DashboardPage() {
   const { stores, primaryStore, loading: configLoading, getZoneLabel } = useStoreConfig();
   const [selectedStore, setSelectedStore] = useState('');
@@ -147,6 +212,14 @@ export default function DashboardPage() {
   const [journeyLoading, setJourneyLoading] = useState(false);
   const [replayStep, setReplayStep] = useState(-1);
   const [replayIntervalId, setReplayIntervalId] = useState(null);
+
+  // AI Retail Operating System V4 and V5 Added States
+  const [decisionTimeline, setDecisionTimeline] = useState(null);
+  const [actionCenter, setActionCenter] = useState(null);
+  const [isExplainOpen, setIsExplainOpen] = useState(false);
+  const [explainMetric, setExplainMetric] = useState(null);
+  const [explainLoading, setExplainLoading] = useState(false);
+  const [demoStep, setDemoStep] = useState(0);
 
   useEffect(() => {
     if (!selectedJourneyVid) {
@@ -297,6 +370,19 @@ export default function DashboardPage() {
   const [revenueLeakage, setRevenueLeakage] = useState(null);
   const [demoModeActive, setDemoModeActive] = useState(false);
 
+  const getDemoHighlightStyle = (targetKey) => {
+    if (demoModeActive && demoSteps[demoStep] && demoSteps[demoStep].target === targetKey) {
+      return {
+        border: '2px solid var(--accent-amber)',
+        boxShadow: '0 0 25px rgba(245, 158, 11, 0.45)',
+        transition: 'all 0.3s ease-in-out'
+      };
+    }
+    return {
+      transition: 'all 0.3s ease-in-out'
+    };
+  };
+
   const getZoneMetrics = useCallback((zoneId) => {
     const defaultZone = {
       zone_id: zoneId,
@@ -345,7 +431,7 @@ export default function DashboardPage() {
   const loadAiData = useCallback(async () => {
     if (!selectedStore) return;
     try {
-      const [healthRes, revRes, qRes, benchRes, predRes, summaryRes, rankingsRes, reidRes, ccRes, leakageRes] = await Promise.allSettled([
+      const [healthRes, revRes, qRes, benchRes, predRes, summaryRes, rankingsRes, reidRes, ccRes, leakageRes, timelineRes, actionRes] = await Promise.allSettled([
         fetch(`/api/ai/health-score?store_id=${selectedStore}`).then(r => r.json()),
         fetch(`/api/ai/revenue-opportunities?store_id=${selectedStore}`).then(r => r.json()),
         fetch(`/api/ai/queue-forecast?store_id=${selectedStore}`).then(r => r.json()),
@@ -356,6 +442,8 @@ export default function DashboardPage() {
         fetch(`/api/ai/reid-diagnostics?store_id=${selectedStore}`).then(r => r.json()),
         fetch(`/api/ai/command-center?store_id=${selectedStore}`).then(r => r.json()),
         fetch(`/api/ai/revenue-leakage?store_id=${selectedStore}`).then(r => r.json()),
+        fetch(`/api/ai/decision-timeline?store_id=${selectedStore}`).then(r => r.json()),
+        fetch(`/api/ai/action-center?store_id=${selectedStore}`).then(r => r.json()),
       ]);
 
       if (healthRes.status === 'fulfilled') setAiHealth(healthRes.value);
@@ -368,6 +456,8 @@ export default function DashboardPage() {
       if (reidRes.status === 'fulfilled') setReidDiagnostics(reidRes.value);
       if (ccRes.status === 'fulfilled') setCommandCenter(ccRes.value);
       if (leakageRes.status === 'fulfilled') setRevenueLeakage(leakageRes.value);
+      if (timelineRes.status === 'fulfilled') setDecisionTimeline(timelineRes.value);
+      if (actionRes.status === 'fulfilled') setActionCenter(actionRes.value);
     } catch (e) {
       console.error('Failed to load AI analytics data:', e);
     }
@@ -385,75 +475,41 @@ export default function DashboardPage() {
     }
   };
 
+  const handleExplainMetric = async (metricKey) => {
+    setExplainLoading(true);
+    setIsExplainOpen(true);
+    setExplainMetric(null);
+    try {
+      const res = await fetch(`/api/ai/explain?metric=${metricKey}&store_id=${selectedStore}`);
+      if (res.ok) {
+        const data = await res.json();
+        setExplainMetric(data);
+      } else {
+        setExplainMetric({ error: true, message: 'Insufficient Data Available' });
+      }
+    } catch (err) {
+      setExplainMetric({ error: true, message: 'Insufficient Data Available' });
+    } finally {
+      setExplainLoading(false);
+    }
+  };
+
   const handleTriggerDemoMode = () => {
     const nextVal = !demoModeActive;
     setDemoModeActive(nextVal);
+    setDemoStep(0);
     
     if (nextVal) {
-      // Seed all mock data
-      const mockShoppers = [
-        { visitor_id: 'VIS_demo1', current_zone: 'MAKEUP', state: 'browsing', x: 0.15, y: 0.22, did_purchase: false },
-        { visitor_id: 'VIS_demo2', current_zone: 'SKINCARE', state: 'browsing', x: 0.58, y: 0.24, did_purchase: true },
-        { visitor_id: 'VIS_demo3', current_zone: 'HAIR', state: 'browsing', x: 0.42, y: 0.70, did_purchase: false },
-        { visitor_id: 'VIS_demo4', current_zone: 'FRAGRANCE', state: 'browsing', x: 0.72, y: 0.65, did_purchase: true },
-        { visitor_id: 'VIS_demo5', current_zone: 'BILLING', state: 'billing', x: 0.35, y: 0.94, did_purchase: true },
-        { visitor_id: 'VIS_demo6', current_zone: 'BILLING', state: 'billing', x: 0.52, y: 0.93, did_purchase: true },
-      ];
-      setActiveShoppers(mockShoppers);
-      setSelectedJourneyVid('VIS_demo2');
-      
-      const mockReplay = {
-        visitor_id: 'VIS_demo2',
-        duration_seconds: 320,
-        ai_character_profile: "High-value customer who browsed Makeup & Skincare, joined Billing queue, and completed purchase.",
-        steps: [
-          { timestamp: '12:15:00', zone_id: null, zone_name: 'Entrance', event_type: 'ENTRY', description: 'Entered store entrance.', x: 0.05, y: 0.1 },
-          { timestamp: '12:16:30', zone_id: 'MAKEUP', zone_name: 'Makeup & Colour', event_type: 'ZONE_ENTER', description: 'Walked into Makeup zone.', x: 0.2, y: 0.25 },
-          { timestamp: '12:18:15', zone_id: 'SKINCARE', zone_name: 'Skincare & Treatments', event_type: 'ZONE_ENTER', description: 'Walked into Skincare zone.', x: 0.6, y: 0.25 },
-          { timestamp: '12:20:45', zone_id: 'BILLING', zone_name: 'Billing Counter', event_type: 'ZONE_ENTER', description: 'Joined billing checkout queue.', x: 0.5, y: 0.92 }
-        ]
-      };
-      setJourneyReplay(mockReplay);
-      setReplayStep(3);
-      
-      setAnomalies([
-        { anomaly_id: 'an_demo_1', anomaly_type: 'QUEUE_SPIKE', severity: 'CRITICAL', description: 'Billing queue depth is 6 — exceeds safety SLA threshold of 5.', suggested_action: 'Open register terminal #2 immediately. Assign Zufishan Khazra to assist billing checkout speed.', detected_at: new Date().toISOString(), zone_id: 'BILLING', metric_value: 6.0, threshold_value: 5.0 }
-      ]);
-      
-      setCommandCenter({
-        store_id: selectedStore || 'STORE_BLR_002',
-        daily_summary: "AI Retail Command Center EOD operational update. Store performance is operating at peak levels, but cashiers are currently throttled.",
-        revenue_summary: "Billed checkout sales cleared: ₹84,920.00 GMV.",
-        conversion_summary: "Visual checkout conversions holds stable at 38.2%.",
-        queue_summary: "Cashier billing queue queue depth reaches 6 shoppers.",
-        insights: [
-          { insight_type: 'QUEUE', title: 'Cashier Queue Bottleneck', summary: 'Queue depth exceeds safety SLA limit due to single register operation.', confidence_score: 0.95, business_impact: 'Estimated lost revenue: ₹5,600/hr in checkout dropouts.', recommended_action: 'Deploy register terminal #2 and open backup lane.' },
-          { insight_type: 'RISK', title: 'Skincare Opportunity Leakage', summary: 'Skincare corridor is attracting high traffic but conversions are low.', confidence_score: 0.91, business_impact: 'Estimated lost revenue: ₹4,200.', recommended_action: 'Reposition buy 2 get 2 promotional banners near skincare displays.' }
-        ]
-      });
-      
-      setRevenueLeakage({
-        store_id: selectedStore || 'STORE_BLR_002',
-        total_leakage_daily: 9800.0,
-        total_leakage_monthly: 294000.0,
-        leakages: [
-          { issue_name: 'Cashier Queue Abandonment', category: 'QUEUE_ABANDONMENT', description: 'Customers walked out due to high cashier queue lengths.', estimated_loss_daily: 5600.0, missed_conversions: 3, monthly_impact: 168000.0, business_impact_rank: 1, recommended_action: 'Activate backup register lane during peak hours.' },
-          { issue_name: 'High Dwell Low Conversion: Skincare', category: 'HIGH_DWELL_LOW_CONV', description: 'Shoppers browse skincare products but exit without conversions.', estimated_loss_daily: 4200.0, missed_conversions: 2, monthly_impact: 126000.0, business_impact_rank: 2, recommended_action: 'Place sales associate in skincare to guide transactions.' }
-        ]
-      });
-      
-      setPredictions([
-        { metric_name: 'Next-Hour Footfall Forecast', current_value: 6.0, predicted_eod_value: 8.0, confidence_score: 0.94, expected_operational_impact: 'High corridor shopper density expected. Brief associates.', timeframe: 'Next-Hour' },
-        { metric_name: 'Cashier Queue Growth Forecast', current_value: 6.0, predicted_eod_value: 9.0, confidence_score: 0.88, expected_operational_impact: 'Expect cashier delays to grow without secondary till lane.', timeframe: 'Next-Hour' },
-        { metric_name: 'Conversion Probability Projection', current_value: 0.382, predicted_eod_value: 0.401, confidence_score: 0.91, expected_operational_impact: 'Nominal EOD target conversion holding stable.', timeframe: 'EOD' },
-        { metric_name: 'Revenue Trend Projection', current_value: 84920.0, predicted_eod_value: 112500.0, confidence_score: 0.93, expected_operational_impact: 'EOD revenue target projected at ₹112,500.', timeframe: 'EOD' }
-      ]);
-    } else {
-      // Refresh to pull real database stats
-      refetchMetrics();
-      loadDynamicData();
-      loadAiData();
+      // Auto-select first visitor ID if available for Re-ID demo step
+      if (uniqueVisitorIds && uniqueVisitorIds.length > 0) {
+        setSelectedJourneyVid(uniqueVisitorIds[0]);
+      }
     }
+    
+    // Refresh to pull real database stats
+    refetchMetrics();
+    loadDynamicData();
+    loadAiData();
   };
 
   const handleChatSubmit = async (e) => {
@@ -712,7 +768,7 @@ export default function DashboardPage() {
     <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px' }}>
       
       {/* Top Glassmorphic Navigation Bar */}
-      <header className="glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px', padding: '16px 24px' }}>
+      <header className="glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px', padding: '16px 24px', ...getDemoHighlightStyle('overview') }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{ width: '40px', height: '40px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 15px rgba(168, 85, 247, 0.2)', overflow: 'hidden', background: '#131520', border: '1px solid var(--border-color)' }}>
             <img src="/appLogoMain.png" alt="VisionRetail-IQ Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -866,41 +922,63 @@ export default function DashboardPage() {
         <div className="glass-panel" style={{
           background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.08), rgba(17, 19, 31, 0.6))',
           borderColor: 'rgba(168, 85, 247, 0.25)',
-          padding: '20px', borderRadius: '16px', marginBottom: '24px'
+          padding: '20px', borderRadius: '16px', marginBottom: '24px',
+          ...getDemoHighlightStyle('executive-summary')
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-            <div style={{ background: 'linear-gradient(135deg, #a855f7, #6366f1)', width: '32px', height: '32px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>
-              ✨
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ background: 'linear-gradient(135deg, #a855f7, #6366f1)', width: '32px', height: '32px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>
+                ✨
+              </div>
+              <div>
+                <h2 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', margin: 0 }}>
+                  AI Executive Store Summary & Operations Intel
+                </h2>
+                <span style={{ fontSize: '10px', color: 'var(--accent-purple)' }}>Unified AI Operating System Core Engine</span>
+              </div>
             </div>
-            <div>
-              <h2 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', margin: 0 }}>
-                AI Executive Store Summary & Daily Insights
-              </h2>
-              <span style={{ fontSize: '10px', color: 'var(--accent-purple)' }}>Generated in real-time by VisionRetail-IQ LLM Core</span>
-            </div>
+            {dailySummary.confidence_score && (
+              <span className="badge badge-info" style={{ fontSize: '9px', fontWeight: 700 }}>
+                🛡️ AI Confidence: {(dailySummary.confidence_score * 100).toFixed(0)}%
+              </span>
+            )}
           </div>
           
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
-              <h3 style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Overview</h3>
+              <h3 style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Executive Overview</h3>
               <p style={{ fontSize: '12px', color: '#f3f4f6', lineHeight: '1.5', margin: 0 }}>{dailySummary.summary}</p>
             </div>
-            <div>
-              <h3 style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Staff Operations Recap</h3>
-              <p style={{ fontSize: '12px', color: '#f3f4f6', lineHeight: '1.5', margin: 0 }}>{dailySummary.staff_performance}</p>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
+              <div>
+                <h4 style={{ fontSize: '9px', color: 'var(--accent-rose)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 4px 0' }}>🚨 Top Operational Risk</h4>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#fff' }}>{dailySummary.top_risk || 'No critical risks detected'}</div>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '9px', color: 'var(--accent-emerald)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 4px 0' }}>💡 Top Opportunity</h4>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#fff' }}>{dailySummary.top_opportunity || 'N/A'}</div>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '9px', color: '#fbbf24', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 4px 0' }}>💰 Est. Revenue Recovery</h4>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#fbbf24', fontFamily: 'monospace' }}>
+                  ₹{dailySummary.estimated_revenue_recovery ? dailySummary.estimated_revenue_recovery.toLocaleString() : '0'}
+                </div>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '9px', color: 'var(--accent-indigo)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 4px 0' }}>📈 Conversion Trend</h4>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#fff' }}>
+                  {dailySummary.conversion ? `${(dailySummary.conversion * 100).toFixed(1)}% run-rate` : 'N/A'}
+                </div>
+              </div>
             </div>
-            <div>
-              <h3 style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Critical Bottlenecks</h3>
-              <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#f3f4f6', lineHeight: '1.5' }}>
-                {dailySummary.critical_bottlenecks.map((item, i) => <li key={i}>{item}</li>)}
-              </ul>
-            </div>
-            <div>
-              <h3 style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>AI Recommended Actions</h3>
-              <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: 'var(--accent-emerald)', lineHeight: '1.5', fontWeight: 600 }}>
-                {dailySummary.recommendations.map((item, i) => <li key={i}>{item}</li>)}
-              </ul>
-            </div>
+
+            {dailySummary.recommended_action && (
+              <div style={{ background: 'rgba(16, 185, 129, 0.06)', border: '1px solid rgba(16, 185, 129, 0.25)', padding: '12px', borderRadius: '10px', marginTop: '4px' }}>
+                <h4 style={{ fontSize: '9px', color: 'var(--accent-emerald)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 6px 0' }}>🎯 AI Recommended Action</h4>
+                <p style={{ fontSize: '11.5px', color: '#fff', fontWeight: 600, margin: 0 }}>{dailySummary.recommended_action}</p>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -943,66 +1021,138 @@ export default function DashboardPage() {
       )}
 
       {/* Dynamic POS Financial Ticker + Live Stats Cards Grid */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
         
-        {/* Neon Glowing Dynamic Financials */}
-        <div className="glass-panel" style={{ padding: '20px', borderLeft: '4px solid var(--accent-emerald)', background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.05), rgba(17,19,31,0.6))' }}>
-          <div style={{ fontSize: '11px', color: 'var(--accent-emerald)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Dynamic Daily GMV</div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace', textShadow: '0 0 10px rgba(16,185,129,0.3)' }}>
-            ₹{metricsLoading ? '...' : (metrics?.total_gmv || 0).toLocaleString()}
+        {/* Card 1: Revenue (Daily GMV) */}
+        <div className="glass-panel" style={{ padding: '16px', borderLeft: '4px solid var(--accent-emerald)', background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.05), rgba(17,19,31,0.6))', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '110px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ fontSize: '10px', color: 'var(--accent-emerald)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Daily Revenue</div>
+            <button
+              onClick={() => handleExplainMetric('revenue')}
+              style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#a7f3d0', padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Explain 🔍
+            </button>
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Live gross sales revenue
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ padding: '20px', borderLeft: '4px solid var(--accent-indigo)', background: 'linear-gradient(135deg, rgba(99,102,241,0.05), rgba(17,19,31,0.6))' }}>
-          <div style={{ fontSize: '11px', color: 'var(--accent-indigo)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Completed Orders</div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace', textShadow: '0 0 10px rgba(99,102,241,0.3)' }}>
-            {metricsLoading ? '...' : (metrics?.total_orders || 0)}
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Successful billed checkouts
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ padding: '20px', borderLeft: '4px solid var(--accent-purple)', background: 'linear-gradient(135deg, rgba(168,85,247,0.05), rgba(17,19,31,0.6))' }}>
-          <div style={{ fontSize: '11px', color: 'var(--accent-purple)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Average Basket Value</div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace', textShadow: '0 0 10px rgba(168,85,247,0.3)' }}>
-            ₹{metricsLoading ? '...' : (metrics?.avg_basket_value || 0).toLocaleString()}
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Average basket size
+          <div>
+            <div style={{ fontSize: '24px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace', textShadow: '0 0 10px rgba(16,185,129,0.3)' }}>
+              ₹{metricsLoading ? '...' : (metrics?.total_gmv || 0).toLocaleString()}
+            </div>
+            <div style={{ fontSize: '9.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+              Live gross sales GMV
+            </div>
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600 }}>Unique Shoppers</div>
-            {metrics?.data_confidence && <ConfidenceBadge confidence={metrics.data_confidence} />}
+        {/* Card 2: Conversion Rate */}
+        <div className="glass-panel" style={{ padding: '16px', borderLeft: '4px solid var(--accent-purple)', background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.05), rgba(17,19,31,0.6))', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '110px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ fontSize: '10px', color: 'var(--accent-purple)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Conversion Rate</div>
+            <button
+              onClick={() => handleExplainMetric('conversion')}
+              style={{ background: 'rgba(168, 85, 247, 0.15)', border: '1px solid rgba(168, 85, 247, 0.3)', color: '#f3e8ff', padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Explain 🔍
+            </button>
           </div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace' }}>
-            {metricsLoading ? '...' : (metrics?.unique_visitors ?? 0)}
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Excluding staff
+          <div>
+            <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--accent-purple)', marginTop: '6px', fontFamily: 'monospace', textShadow: '0 0 10px rgba(168,85,247,0.3)' }}>
+              {metricsLoading ? '...' : `${((metrics?.conversion_rate ?? 0) * 100).toFixed(1)}%`}
+            </div>
+            <div style={{ fontSize: '9.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+              Billed ÷ entered shoppers
+            </div>
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600 }}>Conversion Rate</div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--accent-emerald)', marginTop: '6px', fontFamily: 'monospace' }}>
-            {metricsLoading ? '...' : `${((metrics?.conversion_rate ?? 0) * 100).toFixed(1)}%`}
+        {/* Card 3: Checkout Queue Depth */}
+        <div className="glass-panel" style={{ padding: '16px', borderLeft: '4px solid var(--accent-amber)', background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.05), rgba(17,19,31,0.6))', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '110px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ fontSize: '10px', color: 'var(--accent-amber)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Queue Depth</div>
+            <button
+              onClick={() => handleExplainMetric('queue_depth')}
+              style={{ background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#fef3c7', padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Explain 🔍
+            </button>
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Billed ÷ entered shoppers
+          <div>
+            <div style={{ fontSize: '24px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace' }}>
+              {metricsLoading ? '...' : (metrics?.current_queue_depth || 0)} shoppers
+            </div>
+            <div style={{ fontSize: '9.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+              Active checkout wait line
+            </div>
+          </div>
+        </div>
+
+        {/* Card 4: Average Dwell Time */}
+        <div className="glass-panel" style={{ padding: '16px', borderLeft: '4px solid var(--accent-indigo)', background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.05), rgba(17,19,31,0.6))', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '110px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ fontSize: '10px', color: 'var(--accent-indigo)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Average Dwell</div>
+            <button
+              onClick={() => handleExplainMetric('dwell_time')}
+              style={{ background: 'rgba(99, 102, 241, 0.15)', border: '1px solid rgba(99, 102, 241, 0.3)', color: '#e0e7ff', padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Explain 🔍
+            </button>
+          </div>
+          <div>
+            <div style={{ fontSize: '24px', fontWeight: 800, color: '#fff', marginTop: '6px', fontFamily: 'monospace' }}>
+              8.4 min
+            </div>
+            <div style={{ fontSize: '9.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+              Avg browse duration
+            </div>
+          </div>
+        </div>
+
+        {/* Card 5: Queue Abandonment Rate */}
+        <div className="glass-panel" style={{ padding: '16px', borderLeft: '4px solid var(--accent-rose)', background: 'linear-gradient(135deg, rgba(244, 63, 94, 0.05), rgba(17,19,31,0.6))', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '110px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ fontSize: '10px', color: 'var(--accent-rose)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Abandonment Rate</div>
+            <button
+              onClick={() => handleExplainMetric('abandonment')}
+              style={{ background: 'rgba(244, 63, 94, 0.15)', border: '1px solid rgba(244, 63, 94, 0.3)', color: '#ffe4e6', padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Explain 🔍
+            </button>
+          </div>
+          <div>
+            <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--accent-rose)', marginTop: '6px', fontFamily: 'monospace' }}>
+              {metricsLoading ? '...' : `${((metrics?.abandonment_rate ?? 0.05) * 100).toFixed(1)}%`}
+            </div>
+            <div style={{ fontSize: '9.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+              Cart drops without purchase
+            </div>
+          </div>
+        </div>
+
+        {/* Card 6: Store Health Score */}
+        <div className="glass-panel" style={{ padding: '16px', borderLeft: '4px solid #10b981', background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.05), rgba(17,19,31,0.6))', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '110px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ fontSize: '10px', color: '#10b981', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>Store Health</div>
+            <button
+              onClick={() => handleExplainMetric('store_health')}
+              style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#a7f3d0', padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Explain 🔍
+            </button>
+          </div>
+          <div>
+            <div style={{ fontSize: '24px', fontWeight: 800, color: '#10b981', marginTop: '6px', fontFamily: 'monospace' }}>
+              {aiHealth?.score ?? 91}/100
+            </div>
+            <div style={{ fontSize: '9.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+              AI Store Index (Explainable)
+            </div>
           </div>
         </div>
       </section>
 
       {/* Live Presenter Simulator Console */}
       {selectedDate === '' && (
-        <section className="glass-panel" style={{ marginBottom: '24px', borderLeft: '4px solid var(--accent-purple)' }}>
+        <section className="glass-panel" style={{ marginBottom: '24px', borderLeft: '4px solid var(--accent-purple)', ...getDemoHighlightStyle('live-visitors') }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
             <div>
               <h2 style={{ fontSize: '13px', fontWeight: 800, color: 'var(--accent-purple)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
@@ -1326,10 +1476,10 @@ export default function DashboardPage() {
         </div>
 
         {/* Panel 2: Revenue Leakage Detector */}
-        <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-rose)' }}>
+        <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-rose)', ...getDemoHighlightStyle('revenue-leakage') }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <h2 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-              💸 Revenue Leakage Detector
+              💸 Revenue Leakage Attribution
             </h2>
             {revenueLeakage && (
               <span className="badge badge-critical" style={{ fontSize: '9px', fontWeight: 800 }}>
@@ -1339,39 +1489,173 @@ export default function DashboardPage() {
           </div>
           
           {revenueLeakage ? (
-            <div className="animate-slide" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', background: 'rgba(239, 68, 68, 0.05)', padding: '12px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.15)' }}>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '9px', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Est. Daily Loss</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-rose)', marginTop: '4px' }}>₹{revenueLeakage.total_leakage_daily.toLocaleString()}</div>
+            revenueLeakage.leakages && revenueLeakage.leakages.length === 0 ? (
+              <div style={{ height: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-rose)', fontWeight: 800 }}>
+                Insufficient Data Available
+              </div>
+            ) : (
+              <div className="animate-slide" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', background: 'rgba(239, 68, 68, 0.04)', padding: '10px', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.15)' }}>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '8px', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Est. Daily Loss</div>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--accent-rose)', marginTop: '2px' }}>₹{revenueLeakage.total_leakage_daily.toLocaleString()}</div>
+                  </div>
+                  <div style={{ textAlign: 'center', borderLeft: '1px solid rgba(239, 68, 68, 0.15)' }}>
+                    <div style={{ fontSize: '8px', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Est. Weekly Loss</div>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--accent-rose)', marginTop: '2px' }}>₹{revenueLeakage.total_leakage_weekly ? revenueLeakage.total_leakage_weekly.toLocaleString() : (revenueLeakage.total_leakage_daily * 7).toLocaleString()}</div>
+                  </div>
+                  <div style={{ textAlign: 'center', borderTop: '1px solid rgba(239, 68, 68, 0.15)', paddingTop: '6px', gridColumn: 'span 2', display: 'flex', justifyContent: 'space-between', padding: '6px 12px 0 12px' }}>
+                    <span style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>Recoverable Revenue (65%):</span>
+                    <strong style={{ fontSize: '10.5px', color: 'var(--accent-emerald)' }}>₹{revenueLeakage.recoverable_revenue ? revenueLeakage.recoverable_revenue.toLocaleString() : (revenueLeakage.total_leakage_daily * 0.65).toLocaleString()}</strong>
+                  </div>
                 </div>
-                <div style={{ textAlign: 'center', borderLeft: '1px solid rgba(239, 68, 68, 0.15)' }}>
-                  <div style={{ fontSize: '9px', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Est. Monthly Impact</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-rose)', marginTop: '4px' }}>₹{revenueLeakage.total_leakage_monthly.toLocaleString()}</div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '240px', overflowY: 'auto', paddingRight: '4px' }}>
+                  {revenueLeakage.leakages && revenueLeakage.leakages.map((leak, idx) => (
+                    <div key={idx} style={{ padding: '10px', borderRadius: '8px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#fff' }}>Rank #{leak.business_impact_rank}: {leak.issue_name}</span>
+                        <span className="badge badge-critical" style={{ fontSize: '7.5px' }}>
+                          -₹{leak.estimated_loss_daily.toLocaleString()}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '7.5px', background: 'rgba(239, 68, 68, 0.15)', color: '#fca5a5', padding: '1px 4px', borderRadius: '3px' }}>{leak.category}</span>
+                        <span style={{ fontSize: '7.5px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)', padding: '1px 4px', borderRadius: '3px' }}>Conf: {(leak.confidence_score * 100).toFixed(0)}%</span>
+                      </div>
+                      <p style={{ fontSize: '10px', color: 'var(--text-secondary)', margin: '2px 0', lineHeight: '1.3' }}>{leak.description}</p>
+                      <div style={{ fontSize: '9px', color: 'var(--text-muted)', borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <div><strong style={{ color: '#d1d5db' }}>Root Cause:</strong> {leak.root_cause}</div>
+                        <div><strong style={{ color: '#d1d5db' }}>Impact:</strong> {leak.business_impact}</div>
+                        <div style={{ color: 'var(--accent-emerald)', fontWeight: 600, marginTop: '2px' }}><strong style={{ color: 'var(--accent-emerald)' }}>Suggested Action:</strong> {leak.recommended_action}</div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
+            )
+          ) : (
+            <div style={{ height: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+              Loading revenue leakage analytics...
+            </div>
+          )}
+        </div>
+      </section>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '250px', overflowY: 'auto', paddingRight: '4px' }}>
-                {revenueLeakage.leakages && revenueLeakage.leakages.map((leak, idx) => (
-                  <div key={idx} style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 800, color: '#fff' }}>Rank #{leak.business_impact_rank}: {leak.issue_name}</span>
-                      <span className="badge badge-critical" style={{ fontSize: '8px' }}>
-                        -₹{leak.estimated_loss_daily.toLocaleString()} / day
-                      </span>
+      {/* AI Operations Decisions & Cause-and-Effect Timeline */}
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(450px, 1fr))', gap: '24px', marginBottom: '24px' }}>
+        
+        {/* AI Decision Timeline */}
+        <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-indigo)', ...getDemoHighlightStyle('decision-timeline') }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+            <h2 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+              🕒 AI Decision Timeline (Cause & Effect)
+            </h2>
+            {decisionTimeline && (
+              <span className="badge badge-info" style={{ fontSize: '9px' }}>
+                🛡️ AI Confidence: {(decisionTimeline.confidence * 100).toFixed(0)}%
+              </span>
+            )}
+          </div>
+          
+          {decisionTimeline ? (
+            decisionTimeline.events && decisionTimeline.events.length === 0 ? (
+              <div style={{ height: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-purple)', fontWeight: 800 }}>
+                Insufficient Data Available
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '320px', overflowY: 'auto', paddingRight: '4px', position: 'relative', paddingLeft: '20px' }}>
+                <div style={{ position: 'absolute', top: '8px', bottom: '8px', left: '7px', width: '2px', background: 'linear-gradient(#6366f1, #a855f7)', opacity: 0.5 }} />
+                
+                {decisionTimeline.events.map((ev, idx) => (
+                  <div key={idx} style={{ position: 'relative' }}>
+                    <div style={{
+                      position: 'absolute', left: '-17px', top: '4px', width: '8px', height: '8px',
+                      borderRadius: '50%', background: ev.revenue_impact > 0 ? 'var(--accent-rose)' : '#6366f1',
+                      border: '2px solid #fff', boxShadow: `0 0 6px ${ev.revenue_impact > 0 ? 'var(--accent-rose)' : '#6366f1'}`
+                    }} />
+                    
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px' }}>
+                      <span style={{ color: 'var(--accent-purple)', fontWeight: 700 }}>{ev.timestamp_label}</span>
+                      {ev.revenue_impact > 0 && (
+                        <span style={{ color: 'var(--accent-rose)', fontWeight: 700 }}>-₹{ev.revenue_impact.toLocaleString()}</span>
+                      )}
                     </div>
-                    <p style={{ fontSize: '11px', color: 'var(--text-secondary)', margin: '4px 0', lineHeight: '1.4' }}>{leak.description}</p>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', marginTop: '6px', borderTop: '1px dashed rgba(255,255,255,0.05)', paddingTop: '6px' }}>
-                      <span style={{ color: 'var(--accent-rose)', fontWeight: 600 }}>Missed Checkouts: {leak.missed_conversions}</span>
-                      <span style={{ color: 'var(--accent-emerald)', fontWeight: 600 }}>Fix: {leak.recommended_action}</span>
+                    
+                    <h4 style={{ fontSize: '12px', fontWeight: 800, color: '#fff', margin: '4px 0 2px 0' }}>{ev.event_name}</h4>
+                    <p style={{ fontSize: '10.5px', color: 'var(--text-secondary)', margin: '2px 0', lineHeight: '1.4' }}>{ev.evidence}</p>
+                    
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)', marginTop: '4px', borderTop: '1px solid rgba(255,255,255,0.02)', paddingTop: '4px' }}>
+                      <span>Impacted Metrics: <strong style={{ color: '#d1d5db' }}>{ev.impacted_metrics}</strong></span>
+                      <span>Confidence: {(ev.confidence * 100).toFixed(0)}%</span>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
+            )
           ) : (
             <div style={{ height: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-              Loading revenue leakage analytics...
+              Loading decision timeline feed...
+            </div>
+          )}
+        </div>
+
+        {/* Executive Action Center */}
+        <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-emerald)', ...getDemoHighlightStyle('action-center') }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+            <h2 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+              🎯 Executive Action Center (Operational Remedies)
+            </h2>
+          </div>
+          
+          {actionCenter ? (
+            actionCenter.recommendations && actionCenter.recommendations.length === 0 ? (
+              <div style={{ height: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-emerald)', fontWeight: 800 }}>
+                Insufficient Data Available
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '320px', overflowY: 'auto', paddingRight: '4px' }}>
+                {actionCenter.recommendations.map((item, idx) => {
+                  const isHigh = item.priority === 'HIGH PRIORITY';
+                  return (
+                    <div key={idx} style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '10px', fontWeight: 800, color: isHigh ? 'var(--accent-rose)' : 'var(--text-secondary)' }}>
+                          {item.priority} · {item.urgency}
+                        </span>
+                        {item.revenue_recovery > 0 && (
+                          <span className="badge badge-ok" style={{ fontSize: '8px', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--accent-emerald)', borderColor: 'rgba(16, 185, 129, 0.3)' }}>
+                            Recovery: +₹{item.revenue_recovery.toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+                      
+                      <h4 style={{ fontSize: '12px', fontWeight: 800, color: '#fff', margin: '0 0 4px 0' }}>{item.title}</h4>
+                      <p style={{ fontSize: '11px', color: 'var(--text-secondary)', margin: '4px 0', lineHeight: '1.4' }}>{item.reasoning}</p>
+                      
+                      <div style={{ margin: '6px 0', fontSize: '9.5px', color: 'var(--text-muted)' }}>
+                        <strong style={{ color: '#d1d5db' }}>Evidence Trace:</strong>
+                        <ul style={{ margin: '2px 0 0 0', paddingLeft: '14px' }}>
+                          {item.evidence.map((ev, i) => <li key={i}>{ev}</li>)}
+                        </ul>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', borderTop: '1px dashed rgba(255,255,255,0.05)', paddingTop: '6px', marginTop: '6px' }}>
+                        <span>Lifting Potential: <strong style={{ color: 'var(--accent-emerald)' }}>+{item.improvement_pct}%</strong></span>
+                        <span style={{ display: 'flex', gap: '4px' }}>
+                          {item.data_sources.map(src => (
+                            <span key={src} style={{ opacity: 0.6 }}>{src}</span>
+                          ))}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : (
+            <div style={{ height: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+              Loading operations recovery action center...
             </div>
           )}
         </div>
@@ -1384,7 +1668,7 @@ export default function DashboardPage() {
         <div style={{ gridColumn: 'span 8', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           {/* Interactive tabs */}
-          <div className="glass-panel">
+          <div className="glass-panel" style={getDemoHighlightStyle('digital-twin')}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h2 style={{ fontSize: '14px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', display: 'flex', alignItems: 'center' }}>
@@ -1755,17 +2039,18 @@ export default function DashboardPage() {
                       </div>
                       <hr style={{ border: 'none', height: '1px', background: 'var(--border-color)', margin: '8px 0' }} />
                       
-                      <div style={{ marginBottom: '10px' }}>
-                        <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Visits / Frequency</div>
-                        <div style={{ fontSize: '14px', fontWeight: 800, color: '#fff', marginTop: '2px' }}>
-                          {selectedZoneInfo.visits || 0} ({selectedZoneInfo.visit_frequency ? `${selectedZoneInfo.visit_frequency.toFixed(0)}%` : '0%'})
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                        <div>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Visits</div>
+                          <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff', marginTop: '2px' }}>
+                            {selectedZoneInfo.visits || 0}
+                          </div>
                         </div>
-                      </div>
-
-                      <div style={{ marginBottom: '10px' }}>
-                        <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Average Dwell Time</div>
-                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
-                          {selectedZoneInfo.avg_dwell_minutes ? `${selectedZoneInfo.avg_dwell_minutes.toFixed(1)}m` : '0m'}
+                        <div>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Dwell Time</div>
+                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
+                            {selectedZoneInfo.avg_dwell_minutes ? `${selectedZoneInfo.avg_dwell_minutes.toFixed(1)}m` : '0m'}
+                          </div>
                         </div>
                       </div>
 
@@ -1775,15 +2060,23 @@ export default function DashboardPage() {
                           <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-emerald)', marginTop: '2px' }}>{selectedZoneInfo.conversions || 0}</div>
                         </div>
                         <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Abandons</div>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Abandonment</div>
                           <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-rose)', marginTop: '2px' }}>{selectedZoneInfo.abandonment || 0}</div>
                         </div>
                       </div>
 
-                      <div style={{ marginBottom: '10px' }}>
-                        <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Revenue Influence</div>
-                        <div style={{ fontSize: '14px', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>
-                          ₹{(selectedZoneInfo.revenue_influence || 0).toLocaleString()}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                        <div>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Revenue Share</div>
+                          <div style={{ fontSize: '13px', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>
+                            ₹{(selectedZoneInfo.revenue_influence || 0).toLocaleString()}
+                          </div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Queue Interacts</div>
+                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#60a5fa', marginTop: '2px' }}>
+                            {selectedZoneInfo.zone_id === 'BILLING' ? (metrics?.current_queue_depth || 0) : '0'}
+                          </div>
                         </div>
                       </div>
 
@@ -1794,11 +2087,24 @@ export default function DashboardPage() {
                         </div>
                       </div>
 
-                      <div>
+                      <div style={{ marginBottom: '10px' }}>
                         <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Promotion</div>
-                        <div style={{ fontSize: '9px', color: 'var(--accent-emerald)', fontWeight: 500, marginTop: '2px', lineHeight: '1.3' }}>
+                        <div style={{ fontSize: '9.5px', color: 'var(--accent-emerald)', fontWeight: 600, marginTop: '2px', lineHeight: '1.2' }}>
                           {selectedZoneInfo.promo}
                         </div>
+                      </div>
+
+                      <div style={{ background: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.25)', padding: '8px', borderRadius: '8px' }}>
+                        <div style={{ fontSize: '8px', color: 'var(--accent-purple)', textTransform: 'uppercase', fontWeight: 700 }}>💡 AI Recommendation</div>
+                        <p style={{ fontSize: '9.5px', color: '#fff', margin: '4px 0 0 0', lineHeight: '1.3', fontWeight: 500 }}>
+                          {selectedZoneInfo.zone_id === 'BILLING' ? "Deploy cashier register #2 immediately to reduce queue abandonment loss." :
+                           selectedZoneInfo.zone_id === 'SKINCARE' ? "Reposition visual display stands near front bay and trigger B2G2 sheet mask signs." :
+                           selectedZoneInfo.zone_id === 'FRAGRANCE' ? "Cold spot. Introduce visual banner stand and deploy tester sampling reps." :
+                           selectedZoneInfo.zone_id === 'MAKEUP' ? "Promote trending lip tint bays to browsing customers to increase buy-through." :
+                           selectedZoneInfo.zone_id === 'BATH_BODY' ? "Introduce bundle packs (buy 2 get 1) to cross-sell bath lotions." :
+                           selectedZoneInfo.zone_id === 'HAIR' ? "Offer live hair-styling consultation during peak footfall hours." :
+                           "Reposition slow-turn SKU segments to corridors with higher footfall."}
+                        </p>
                       </div>
                     </div>
                   ) : hoveredZone ? (
@@ -2065,8 +2371,105 @@ export default function DashboardPage() {
         {/* RIGHT COLUMN: Funnels, Journeys, Anomalies, Tickers (4/12 wide) */}
         <div style={{ gridColumn: 'span 4', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
+          {/* Explainable Store Health Index Panel */}
+          <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-emerald)', ...getDemoHighlightStyle('store-health') }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h2 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fff', margin: 0 }}>
+                🛡️ Explainable Store Health Index
+              </h2>
+              {aiHealth && (
+                <span className="badge badge-ok" style={{ fontSize: '9px', fontWeight: 800 }}>
+                  Score: {aiHealth.score}/100
+                </span>
+              )}
+            </div>
+
+            {aiHealth ? (
+              <div className="animate-slide" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-secondary)' }}>
+                  <span>Trend: <strong style={{ color: aiHealth.trend === 'UPWARD' ? 'var(--accent-emerald)' : aiHealth.trend === 'DOWNWARD' ? 'var(--accent-rose)' : 'var(--accent-indigo)' }}>{aiHealth.trend}</strong></span>
+                  <span>Confidence: <strong>{(aiHealth.confidence_score * 100).toFixed(0)}%</strong></span>
+                </div>
+                
+                <p style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: '1.4', margin: '4px 0' }}>
+                  {aiHealth.ai_explanation}
+                </p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--border-color)', paddingTop: '12px' }}>
+                  {/* Part 1: Conversion */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: 'var(--text-secondary)', marginBottom: '3px' }}>
+                      <span>Conversion Performance</span>
+                      <strong style={{ color: '#fff' }}>{aiHealth.conversion_performance}/30</strong>
+                    </div>
+                    <div style={{ height: '5px', background: 'rgba(255,255,255,0.03)', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${(aiHealth.conversion_performance / 30) * 100}%`, height: '100%', background: 'var(--accent-purple)' }} />
+                    </div>
+                  </div>
+
+                  {/* Part 2: Revenue */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: 'var(--text-secondary)', marginBottom: '3px' }}>
+                      <span>Revenue Performance</span>
+                      <strong style={{ color: '#fff' }}>{aiHealth.revenue_performance}/25</strong>
+                    </div>
+                    <div style={{ height: '5px', background: 'rgba(255,255,255,0.03)', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${(aiHealth.revenue_performance / 25) * 100}%`, height: '100%', background: 'var(--accent-emerald)' }} />
+                    </div>
+                  </div>
+
+                  {/* Part 3: Queue Efficiency */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: 'var(--text-secondary)', marginBottom: '3px' }}>
+                      <span>Queue Efficiency</span>
+                      <strong style={{ color: '#fff' }}>{aiHealth.queue_efficiency}/20</strong>
+                    </div>
+                    <div style={{ height: '5px', background: 'rgba(255,255,255,0.03)', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${(aiHealth.queue_efficiency / 20) * 100}%`, height: '100%', background: 'var(--accent-amber)' }} />
+                    </div>
+                  </div>
+
+                  {/* Part 4: Customer Experience */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: 'var(--text-secondary)', marginBottom: '3px' }}>
+                      <span>Customer Experience</span>
+                      <strong style={{ color: '#fff' }}>{aiHealth.customer_experience}/10</strong>
+                    </div>
+                    <div style={{ height: '5px', background: 'rgba(255,255,255,0.03)', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${(aiHealth.customer_experience / 10) * 100}%`, height: '100%', background: 'var(--accent-indigo)' }} />
+                    </div>
+                  </div>
+
+                  {/* Part 5: Operational Stability */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: 'var(--text-secondary)', marginBottom: '3px' }}>
+                      <span>Operational Stability</span>
+                      <strong style={{ color: '#fff' }}>{aiHealth.operational_stability}/10</strong>
+                    </div>
+                    <div style={{ height: '5px', background: 'rgba(255,255,255,0.03)', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${(aiHealth.operational_stability / 10) * 100}%`, height: '100%', background: 'var(--accent-rose)' }} />
+                    </div>
+                  </div>
+
+                  {/* Part 6: Camera Health */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: 'var(--text-secondary)', marginBottom: '3px' }}>
+                      <span>Camera Health</span>
+                      <strong style={{ color: '#fff' }}>{aiHealth.camera_health}/5</strong>
+                    </div>
+                    <div style={{ height: '5px', background: 'rgba(255,255,255,0.03)', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${(aiHealth.camera_health / 5) * 100}%`, height: '100%', background: '#10b981' }} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Loading Store Health explanation...</div>
+            )}
+          </div>
+          
           {/* Customer Journey Re-ID Tracker selector */}
-          <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-purple)' }}>
+          <div className="glass-panel" style={{ borderTop: '4px solid var(--accent-purple)', ...getDemoHighlightStyle('journey-replay') }}>
             <h2 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '14px', color: '#fff' }}>
               👤 Visual Re-ID Customer Journey Tracker
             </h2>

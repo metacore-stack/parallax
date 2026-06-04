@@ -53,6 +53,93 @@ POST /events/ingest ──────► FastAPI gateway writes to SQLite (aios
 Next.js Client Dashboard    ──────► Polls frontend API proxy routes (5s/15s)
 ```
 
+## 🎯 Purplle Tech Challenge Alignment
+
+VisionRetail IQ was built specifically to solve the end-to-end Store Intelligence problem:
+
+✅ Raw CCTV → Structured Events
+✅ Structured Events → Real-Time Analytics
+✅ Real-Time Analytics → Business Intelligence APIs
+✅ Business Intelligence APIs → Live Dashboard
+✅ Multi-Store Retail Benchmarking
+✅ Production-Ready Deployment via Docker
+
+The platform directly addresses all major challenge requirements:
+
+| Requirement | Implementation |
+|-------------|----------------|
+| Visitor Detection | YOLOv8 + ByteTrack |
+| Entry/Exit Tracking | Direction-aware Tripwire System |
+| Staff Exclusion | HSV Uniform Classification |
+| Re-Entry Handling | Height Signature Re-ID |
+| Event Streaming | JSONL Event Pipeline |
+| Intelligence API | FastAPI |
+| Real-Time Metrics | Analytics Engine |
+| Anomaly Detection | Queue + Conversion Monitoring |
+| Dashboard | Next.js Live Analytics UI |
+| Containerization | Docker Compose |
+
+## 📊 Business Questions VisionRetail IQ Answers
+
+The platform transforms CCTV footage into actionable retail intelligence.
+
+| Business Question | System Component |
+|------------------|------------------|
+| How many visitors entered today? | Footfall Analytics |
+| What is today's conversion rate? | Funnel Engine |
+| Which zone receives the highest attention? | Heatmap Engine |
+| Which zones have high dwell but low purchase intent? | Funnel + Heatmap Correlation |
+| Are queues increasing right now? | Queue Analytics |
+| Is conversion lower than normal? | Anomaly Detection |
+| Are customers abandoning billing queues? | Queue Abandonment Detection |
+| Which store performs best? | Multi-Store Benchmarking |
+
+## 🧠 Edge Cases Handled
+
+Retail environments are noisy and unpredictable. VisionRetail IQ includes dedicated handling for:
+
+| Edge Case | Solution |
+|------------|-----------|
+| Group Entry | ByteTrack individual tracking IDs |
+| Staff Movement | HSV Uniform Classification |
+| Customer Re-Entry | Height Signature Re-ID |
+| Empty Store Periods | Zero-Traffic Safe Analytics |
+| Queue Formation | Queue State Tracking |
+| Queue Abandonment | Billing Correlation Engine |
+| Camera Overlap | Cross-Camera Deduplication |
+| Partial Occlusion | Confidence-Aware Tracking |
+| Crowded Billing Zones | Queue Density Monitoring |
+
+## 🎥 Store Simulation Mode
+
+The original CCTV clips are intentionally excluded from GitHub because the challenge dataset exceeds repository size limits.
+
+To ensure reproducibility:
+
+- Synthetic shoppers are generated automatically
+- Visitor journeys mimic real customer behavior
+- Entry, browsing, queue, purchase, and exit events are simulated
+- Dashboard metrics update in real time
+
+Simulation allows reviewers to validate the complete analytics stack even without access to the original CCTV footage.
+
+## 🔒 Privacy-First Design
+
+VisionRetail IQ intentionally avoids facial recognition.
+
+Instead, visitor continuity is achieved through:
+
+- Bounding Box Height Signatures
+- Temporal Correlation
+- Movement Patterns
+- Camera Handoff Logic
+
+Benefits:
+
+- GDPR Friendly
+- Privacy Preserving
+- Retail Safe
+- No Biometric Storage
 
 ## ⚡ Quick Start
 
@@ -61,11 +148,15 @@ Launch the database, API server, Redis cache, and Next.js client UI in a single 
 ```bash
 # Clone the repository
 git clone https://github.com/UjjwalSaini07/VisionRetail-IQ.git
+```
+```bash
 cd VisionRetail-IQ
-
+```
+```bash
 # Configure environment variables
 cp .env.example .env
-
+```
+```bash
 # Build and start containers
 docker compose up --build
 ```
@@ -100,7 +191,8 @@ Verify that MP4 clips are located under `resources/clips/Store 1` and `resources
 ```bash
 # Run YOLO pipeline (detects events, handles fallbacks, and writes JSONL logs)
 python pipeline/detect.py --store STORE_MUM_001 --output resources/events_seed.jsonl
-
+```
+```bash
 # Ingest the generated event stream into the SQLite database
 python pipeline/ingest_jsonl.py resources/events_seed.jsonl
 ```
@@ -108,9 +200,50 @@ python pipeline/ingest_jsonl.py resources/events_seed.jsonl
 #### 3. Launch Frontend Client
 ```bash
 cd frontend
+```
+```bash
 npm install
+```
+```bash
 npm run dev
 ```
+
+## 🩺 Observability & Reliability
+
+VisionRetail IQ includes operational visibility features:
+
+- Structured Request Logging
+- Health Monitoring Endpoint
+- Event Ingestion Validation
+- Duplicate Event Protection
+- Redis Active Occupancy Cache
+- Store Feed Monitoring
+- Graceful Failure Handling
+- API Health Checks
+
+Health Endpoint:
+
+GET /health
+
+Returns:
+
+- Service Status
+- Last Event Timestamp
+- Active Store Feeds
+- Stale Feed Warnings
+
+## ⚡ Performance Characteristics
+
+Designed for near real-time retail analytics.
+
+Pipeline Characteristics:
+
+- Detection → Event latency: Seconds
+- Event ingestion: Batch optimized
+- API responses: Cached via Redis
+- Dashboard refresh interval: 5–15 seconds
+- Supports multiple stores simultaneously
+- Horizontal scale possible through event partitioning
 
 
 ## 📁 Repository Directory Structure
@@ -173,11 +306,26 @@ VisionRetail IQ features a test suite with **over 70% code coverage** covering p
 ```bash
 # Activate virtual environment and run tests
 pytest tests/ -v --tb=short
-
+```
+```bash
 # Run tests with code coverage summary
 pytest tests/ --cov=app --cov-report=term-missing
 ```
 
+## 🚀 Future Roadmap
+
+Planned Enhancements:
+
+- DeepSORT / StrongSORT Tracking
+- OSNet-based Re-Identification
+- Kafka Event Streaming
+- PostgreSQL Analytics Store
+- Real-Time WebSocket Dashboard
+- Staff Performance Analytics
+- Shelf Interaction Detection
+- Product-Level Conversion Attribution
+- Forecasting with Time-Series Models
+- LLM-Based Store Operations Assistant
 
 ## 👨‍💻 Author & Lead Architect
 
