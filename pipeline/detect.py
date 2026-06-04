@@ -4,7 +4,7 @@ Processes CCTV clips from resources/clips/ and emits JSONL events
 conforming to the required schema.
 
 Real store context:
-  - Store: Brigade Bangalore (ST1008) -> event schema uses STORE_BLR_002
+  - Store: Brigade Bangalore (ST1008) -> event schema uses store_1
   - Staff: 5 identified salespersons (kasthuri v, Zufishan Khazra, Shashikala,
            Naziya Begum, Priya v) — all wear store uniform
   - Operating hours: 12:00-22:00 IST (06:30-16:30 UTC) on 10-04-2026
@@ -43,7 +43,7 @@ def load_pos_data(csv_path: str) -> list:
                 ts = datetime.strptime(ts_str, "%d-%m-%Y %H:%M:%S")
                 ts = ts.replace(tzinfo=timezone(timedelta(hours=5, minutes=30)))  # IST
                 records.append({
-                    "store_id": "STORE_BLR_002",  # Map ST1008 -> STORE_BLR_002
+                    "store_id": "store_1",  # Map ST1008 -> store_1
                     "transaction_id": str(row.get('invoice_number', row.get('order_id', ''))),
                     "timestamp": ts.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                     "basket_value_inr": float(row.get('total_amount', 0) or 0),
@@ -327,14 +327,14 @@ if __name__ == "__main__":
     stores = [args.store] if args.store else [s["store_id"] for s in layout["stores"]]
     for store_id in stores:
         # Resolve clip directory based on store ID
-        if store_id == "STORE_MUM_001":
+        if store_id == "store_2":
             store_clip_dir = clips_dir / "Store 2"
-        elif store_id == "STORE_BLR_002":
-            # Map Store 1 to either "Store 1" or "STORE_BLR_002"
+        elif store_id == "store_1":
+            # Map Store 1 to either "Store 1" or "store_1"
             if (clips_dir / "Store 1").exists():
                 store_clip_dir = clips_dir / "Store 1"
             else:
-                store_clip_dir = clips_dir / "STORE_BLR_002"
+                store_clip_dir = clips_dir / "store_1"
         else:
             # Fallback
             store_config = next((s for s in layout["stores"] if s["store_id"] == store_id), None)
