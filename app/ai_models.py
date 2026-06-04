@@ -127,6 +127,8 @@ class StoreHealthResponse(BaseModel):
     camera_health: int
     trend: str
     confidence_score: float
+    revenue_opportunity: float
+    ai_insight: str
     ai_explanation: str
     factors: List[str]
     evidence_package: Optional[EvidencePackage] = None
@@ -383,6 +385,7 @@ class ZoneIntelligenceResponse(BaseModel):
     dwell_minutes: float
     conversion_pct: float
     revenue: float
+    revenue_opportunity: float
     ai_insight: str
     business_impact: str
     suggested_action: str

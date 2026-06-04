@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useMetrics } from '../../hooks/useMetrics';
 import { useStoreConfig } from '../../hooks/useStoreConfig';
 import { useLiveEvents } from '../../hooks/useLiveEvents';
@@ -308,6 +308,8 @@ export default function DashboardPage() {
   const [selectedCamera, setSelectedCamera] = useState('CAM_FLOOR_01'); // Selected CCTV feed
   const [selectedJourneyVid, setSelectedJourneyVid] = useState(''); // Selected customer for journey trace
   const [hoveredZone, setHoveredZone] = useState(null);
+  const [hoveredZoneIntelligence, setHoveredZoneIntelligence] = useState(null);
+  const hoverZoneRef = useRef(null);
   const [actionStatus, setActionStatus] = useState('');
 
   // AI Retail Operating System V4 States
@@ -552,6 +554,33 @@ export default function DashboardPage() {
       }
     } catch (e) {
       console.error('Zone intelligence fetch failed:', e);
+    }
+  };
+
+  const handleZoneHover = async (zoneId) => {
+    hoverZoneRef.current = zoneId;
+    if (!zoneId) {
+      setHoveredZone(null);
+      setHoveredZoneIntelligence(null);
+      return;
+    }
+    const zoneData = getZoneMetrics(zoneId);
+    setHoveredZone({
+      id: zoneId,
+      name: zoneData.zone_name,
+      visitors: zoneOccupancy[zoneId] || 0,
+      dwell: zoneData.avg_dwell_minutes || 0,
+      staff: zoneData.staff,
+      promo: zoneData.promo
+    });
+    try {
+      const res = await fetch(`/api/ai/zone-intelligence/${zoneId}?store_id=${selectedStore}`);
+      if (res.ok && hoverZoneRef.current === zoneId) {
+        const intel = await res.json();
+        setHoveredZoneIntelligence(intel);
+      }
+    } catch (e) {
+      console.error('Hover intelligence fetch failed:', e);
     }
   };
 
@@ -1292,6 +1321,11 @@ export default function DashboardPage() {
             <div style={{ fontSize: '24px', fontWeight: 800, color: '#10b981', marginTop: '6px', fontFamily: 'monospace' }}>
               {aiHealth?.score ?? 91}/100
             </div>
+            {aiHealth && (
+              <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#fbbf24', marginTop: '2px' }}>
+                ₹{aiHealth.revenue_opportunity.toLocaleString()} Recoverable
+              </div>
+            )}
             <div style={{ fontSize: '9.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
               AI Store Index (Explainable)
             </div>
@@ -1895,14 +1929,8 @@ export default function DashboardPage() {
                       className={`map-zone ${getZoneClass('MAKEUP')}`}
                       onClick={() => handleZoneClick('MAKEUP')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'MAKEUP', name: 'Makeup & Colour',
-                        visitors: zoneOccupancy['MAKEUP'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'MAKEUP')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['MAKEUP'],
-                        promo: ZONE_PROMOS['MAKEUP']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('MAKEUP')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="120" y="80" fill="#fff" fontSize="11" fontWeight="700" textAnchor="middle" pointerEvents="none">MAKEUP & COLOUR</text>
                     <text x="120" y="100" fill="#c4b5fd" fontSize="9" pointerEvents="none" textAnchor="middle">
@@ -1918,14 +1946,8 @@ export default function DashboardPage() {
                       className={`map-zone ${getZoneClass('SKINCARE')}`}
                       onClick={() => handleZoneClick('SKINCARE')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'SKINCARE', name: 'Skincare & Treatments',
-                        visitors: zoneOccupancy['SKINCARE'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'SKINCARE')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['SKINCARE'],
-                        promo: ZONE_PROMOS['SKINCARE']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('SKINCARE')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="360" y="80" fill="#fff" fontSize="11" fontWeight="700" textAnchor="middle" pointerEvents="none">SKINCARE</text>
                     <text x="360" y="100" fill="#c4b5fd" fontSize="9" pointerEvents="none" textAnchor="middle">
@@ -1941,14 +1963,8 @@ export default function DashboardPage() {
                       className={`map-zone ${getZoneClass('BATH_BODY')}`}
                       onClick={() => handleZoneClick('BATH_BODY')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'BATH_BODY', name: 'Bath & Body',
-                        visitors: zoneOccupancy['BATH_BODY'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'BATH_BODY')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['BATH_BODY'],
-                        promo: ZONE_PROMOS['BATH_BODY']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('BATH_BODY')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="90" y="240" fill="#fff" fontSize="10" fontWeight="700" textAnchor="middle" pointerEvents="none">BATH & BODY</text>
                     <text x="90" y="258" fill="#c4b5fd" fontSize="8" pointerEvents="none" textAnchor="middle">
@@ -1964,14 +1980,8 @@ export default function DashboardPage() {
                       className={`map-zone ${getZoneClass('HAIR')}`}
                       onClick={() => handleZoneClick('HAIR')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'HAIR', name: 'Hair Care',
-                        visitors: zoneOccupancy['HAIR'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'HAIR')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['HAIR'],
-                        promo: ZONE_PROMOS['HAIR']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('HAIR')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="270" y="240" fill="#fff" fontSize="10" fontWeight="700" textAnchor="middle" pointerEvents="none">HAIR CARE</text>
                     <text x="270" y="258" fill="#c4b5fd" fontSize="8" pointerEvents="none" textAnchor="middle">
@@ -1987,14 +1997,8 @@ export default function DashboardPage() {
                       className={`map-zone ${getZoneClass('FRAGRANCE')}`}
                       onClick={() => handleZoneClick('FRAGRANCE')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'FRAGRANCE', name: 'Fragrance',
-                        visitors: zoneOccupancy['FRAGRANCE'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'FRAGRANCE')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['FRAGRANCE'],
-                        promo: ZONE_PROMOS['FRAGRANCE']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('FRAGRANCE')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="420" y="240" fill="#fff" fontSize="10" fontWeight="700" textAnchor="middle" pointerEvents="none">FRAGRANCE</text>
                     <text x="420" y="258" fill="#c4b5fd" fontSize="8" pointerEvents="none" textAnchor="middle">
@@ -2010,14 +2014,8 @@ export default function DashboardPage() {
                       className={`map-zone ${getZoneClass('PERSONAL_CARE')}`}
                       onClick={() => handleZoneClick('PERSONAL_CARE')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'PERSONAL_CARE', name: 'Personal Care',
-                        visitors: zoneOccupancy['PERSONAL_CARE'] || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'PERSONAL_CARE')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['PERSONAL_CARE'],
-                        promo: ZONE_PROMOS['PERSONAL_CARE']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('PERSONAL_CARE')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="540" y="150" fill="#fff" fontSize="10" fontWeight="700" textAnchor="middle" pointerEvents="none" transform="rotate(90, 540, 150)">PERSONAL CARE</text>
                     <text x="540" y="220" fill="#c4b5fd" fontSize="8" pointerEvents="none" textAnchor="middle">
@@ -2033,14 +2031,8 @@ export default function DashboardPage() {
                       className={`map-zone ${getZoneClass('BILLING')}`}
                       onClick={() => handleZoneClick('BILLING')}
                       style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setHoveredZone({
-                        id: 'BILLING', name: 'Billing Counter',
-                        visitors: metrics?.current_queue_depth || 0,
-                        dwell: heatmap?.zones?.find(z => z.zone_id === 'BILLING')?.avg_dwell_minutes || 0,
-                        staff: ZONE_STAFF['BILLING'],
-                        promo: ZONE_PROMOS['BILLING']
-                      })}
-                      onMouseLeave={() => setHoveredZone(null)}
+                      onMouseEnter={() => handleZoneHover('BILLING')}
+                      onMouseLeave={() => handleZoneHover(null)}
                     />
                     <text x="300" y="355" fill="#fff" fontSize="11" fontWeight="700" textAnchor="middle" pointerEvents="none">💵 BILLING & CHECKOUT COUNTER</text>
                     <text x="300" y="372" fill="#c4b5fd" fontSize="9" pointerEvents="none" textAnchor="middle">
@@ -2187,132 +2179,130 @@ export default function DashboardPage() {
 
                 {/* Zone Tooltip Panel */}
                 <div style={{ width: '220px', minHeight: '340px' }} className="glass-panel">
-                  {selectedZoneInfo ? (
-                    <div className="animate-slide" style={{ overflowY: 'auto', maxHeight: '520px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <h3 style={{ fontSize: '13px', color: 'var(--accent-amber)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                          🎯 {selectedZoneInfo.zone_name}
-                        </h3>
-                        <button 
-                          onClick={() => setSelectedZoneInfo(null)}
-                          style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '12px', padding: '2px 4px' }}
-                          title="Clear Selection"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <hr style={{ border: 'none', height: '1px', background: 'var(--border-color)', margin: '8px 0' }} />
-                      
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Visits</div>
-                          <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff', marginTop: '2px' }}>
-                            {selectedZoneInfo.visits || 0}
+                  {(() => {
+                    const activeZone = selectedZoneInfo || (hoveredZone ? getZoneMetrics(hoveredZone.id) : null);
+                    const activeIntel = selectedZoneInfo?.zoneIntelligence || hoveredZoneIntelligence;
+                    const isLocked = !!selectedZoneInfo;
+
+                    if (!activeZone) {
+                      return (
+                        <div style={{ height: '300px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center', padding: '10px' }}>
+                          <div style={{ fontSize: '28px', marginBottom: '8px' }}>🖱</div>
+                          <p style={{ fontSize: '11px', lineHeight: '1.4' }}>Click or hover over any zone on the store layout to display dynamic coverage assistance details and conversion metrics.</p>
+                          {selectedJourneyVid && (
+                            <div style={{ marginTop: '16px', color: 'var(--accent-purple)', fontSize: '10px', fontWeight: 600 }}>
+                              * Customer Journey Trail ({selectedJourneyVid}) is drawn on the map.
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="animate-slide" style={{ overflowY: 'auto', maxHeight: '520px', paddingRight: '2px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                          <h3 style={{ fontSize: '13px', color: isLocked ? 'var(--accent-amber)' : 'var(--accent-purple)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>
+                            {isLocked ? '🎯 ' : '📍 '}{activeZone.zone_name}
+                          </h3>
+                          {isLocked && (
+                            <button 
+                              onClick={() => setSelectedZoneInfo(null)}
+                              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '12px', padding: '2px 4px' }}
+                              title="Clear Selection"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                        <hr style={{ border: 'none', height: '1px', background: 'var(--border-color)', margin: '8px 0' }} />
+                        
+                        {/* Live active shoppers overlay */}
+                        <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-emerald)', animation: 'pulse 1.5s infinite' }} />
+                          <span>Shoppers inside: <strong>{zoneOccupancy[activeZone.zone_id] || 0}</strong></span>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                          <div>
+                            <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Daily Visits</div>
+                            <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff', marginTop: '2px' }}>
+                              {activeZone.visits || 0}
+                            </div>
+                          </div>
+                          <div>
+                            <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Avg Dwell</div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
+                              {activeZone.avg_dwell_minutes ? `${activeZone.avg_dwell_minutes.toFixed(1)}m` : '0.0m'}
+                            </div>
                           </div>
                         </div>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Dwell Time</div>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
-                            {selectedZoneInfo.avg_dwell_minutes ? `${selectedZoneInfo.avg_dwell_minutes.toFixed(1)}m` : '0m'}
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                          <div>
+                            <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Conversion</div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-emerald)', marginTop: '2px' }}>
+                              {activeIntel ? `${activeIntel.conversion_pct.toFixed(1)}%` : 
+                               activeZone.visits ? `${((activeZone.conversions / activeZone.visits) * 100).toFixed(1)}%` : '0.0%'}
+                            </div>
+                          </div>
+                          <div>
+                            <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Contribution</div>
+                            <div style={{ fontSize: '13px', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>
+                              ₹{(activeZone.revenue_influence || 0).toLocaleString()}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Conversions</div>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-emerald)', marginTop: '2px' }}>{selectedZoneInfo.conversions || 0}</div>
+                        <div style={{ marginBottom: '8px' }}>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned Representative</div>
+                          <div style={{ fontSize: '11px', fontWeight: 600, color: '#e9d5ff', marginTop: '2px' }}>{activeZone.staff}</div>
                         </div>
-                        <div>
-                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Revenue Share</div>
-                          <div style={{ fontSize: '13px', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>
-                            ₹{(selectedZoneInfo.revenue_influence || 0).toLocaleString()}
+
+                        <div style={{ marginBottom: '10px' }}>
+                          <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Promotion</div>
+                          <div style={{ fontSize: '9.5px', color: 'var(--accent-emerald)', fontWeight: 600, marginTop: '2px', lineHeight: '1.2' }}>{activeZone.promo}</div>
+                        </div>
+
+                        {/* AI Zone Intelligence Section */}
+                        {activeIntel ? (
+                          <div style={{ background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.2)', borderRadius: '10px', padding: '10px', marginTop: '4px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                              <span style={{ fontSize: '9px', color: 'var(--accent-purple)', fontWeight: 800, textTransform: 'uppercase' }}>💡 AI Zone Intel</span>
+                              <ConfidencePill score={activeIntel.evidence_package?.confidence?.score} level={activeIntel.evidence_package?.confidence?.level} />
+                            </div>
+                            
+                            <div style={{ marginBottom: '6px' }}>
+                              <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase' }}>AI Insight</div>
+                              <p style={{ fontSize: '10px', color: '#fff', margin: '2px 0 0 0', lineHeight: '1.4', fontWeight: 500 }}>{activeIntel.ai_insight}</p>
+                            </div>
+
+                            <div style={{ marginBottom: '6px' }}>
+                              <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase' }}>Revenue Opportunity</div>
+                              <div style={{ fontSize: '12px', color: '#fbbf24', fontWeight: 700, margin: '2px 0 0 0' }}>
+                                ₹{activeIntel.revenue_opportunity.toLocaleString()}
+                              </div>
+                            </div>
+
+                            <div style={{ marginBottom: '8px' }}>
+                              <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase' }}>Recommended Action</div>
+                              <div style={{ fontSize: '9.5px', color: 'var(--accent-emerald)', fontWeight: 700, marginTop: '2px', lineHeight: '1.3' }}>
+                                → {activeIntel.suggested_action}
+                              </div>
+                            </div>
+
+                            <EvidenceCard evidencePackage={activeIntel.evidence_package} defaultOpen={false} />
                           </div>
-                        </div>
-                      </div>
-
-                      <div style={{ marginBottom: '8px' }}>
-                        <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned Representative</div>
-                        <div style={{ fontSize: '11px', fontWeight: 600, color: '#e9d5ff', marginTop: '2px' }}>{selectedZoneInfo.staff}</div>
-                      </div>
-
-                      <div style={{ marginBottom: '8px' }}>
-                        <div style={{ fontSize: '8px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Promotion</div>
-                        <div style={{ fontSize: '9.5px', color: 'var(--accent-emerald)', fontWeight: 600, marginTop: '2px', lineHeight: '1.2' }}>{selectedZoneInfo.promo}</div>
-                      </div>
-
-                      {/* AI Zone Intelligence — populated after async fetch */}
-                      {selectedZoneInfo.zoneIntelligence ? (
-                        <div style={{ background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.2)', borderRadius: '10px', padding: '10px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                            <span style={{ fontSize: '9px', color: 'var(--accent-purple)', fontWeight: 800, textTransform: 'uppercase' }}>💡 AI Zone Intelligence</span>
-                            <ConfidencePill score={selectedZoneInfo.zoneIntelligence.evidence_package?.confidence?.score} level={selectedZoneInfo.zoneIntelligence.evidence_package?.confidence?.level} />
+                        ) : (
+                          <div style={{ background: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.25)', padding: '10px', borderRadius: '10px', marginTop: '4px', textAlign: 'center' }}>
+                            <div style={{ fontSize: '9px', color: 'var(--accent-purple)', textTransform: 'uppercase', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                              <span style={{ display: 'inline-block', width: '8px', height: '8px', border: '1.5px solid var(--accent-purple)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+                              Analyzing Telemetry...
+                            </div>
                           </div>
-                          <p style={{ fontSize: '10px', color: '#fff', margin: '0 0 6px 0', lineHeight: '1.4', fontWeight: 500 }}>{selectedZoneInfo.zoneIntelligence.ai_insight}</p>
-                          <div style={{ fontSize: '9px', color: 'var(--accent-emerald)', fontWeight: 700, marginBottom: '4px' }}>→ {selectedZoneInfo.zoneIntelligence.suggested_action}</div>
-                          <div style={{ fontSize: '9px', color: '#fbbf24', marginBottom: '4px' }}>{selectedZoneInfo.zoneIntelligence.business_impact}</div>
-                          <EvidenceCard evidencePackage={selectedZoneInfo.zoneIntelligence.evidence_package} defaultOpen={false} />
-                        </div>
-                      ) : (
-                        <div style={{ background: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.25)', padding: '8px', borderRadius: '8px' }}>
-                          <div style={{ fontSize: '8px', color: 'var(--accent-purple)', textTransform: 'uppercase', fontWeight: 700 }}>💡 AI Recommendation</div>
-                          <p style={{ fontSize: '9.5px', color: '#fff', margin: '4px 0 0 0', lineHeight: '1.3', fontWeight: 500 }}>
-                            {selectedZoneInfo.zone_id === 'BILLING' ? "Deploy cashier register #2 immediately to reduce queue abandonment loss." :
-                             selectedZoneInfo.zone_id === 'SKINCARE' ? "Reposition visual display stands near front bay and trigger B2G2 sheet mask signs." :
-                             selectedZoneInfo.zone_id === 'FRAGRANCE' ? "Cold spot. Introduce visual banner stand and deploy tester sampling reps." :
-                             selectedZoneInfo.zone_id === 'MAKEUP' ? "Promote trending lip tint bays to browsing customers to increase buy-through." :
-                             selectedZoneInfo.zone_id === 'BATH_BODY' ? "Introduce bundle packs (buy 2 get 1) to cross-sell bath lotions." :
-                             selectedZoneInfo.zone_id === 'HAIR' ? "Offer live hair-styling consultation during peak footfall hours." :
-                             "Reposition slow-turn SKU segments to corridors with higher footfall."}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                  ) : hoveredZone ? (
-                    <div className="animate-slide">
-                      <h3 style={{ fontSize: '13px', color: 'var(--accent-purple)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        📍 {hoveredZone.name}
-                      </h3>
-                      <hr style={{ border: 'none', height: '1px', background: 'var(--border-color)', margin: '12px 0' }} />
-                      
-                      <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Customers</div>
-                        <div style={{ fontSize: '20px', fontWeight: 800, color: '#fff', marginTop: '2px' }}>{hoveredZone.visitors}</div>
+                        )}
                       </div>
-
-                      <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Average Dwell Time</div>
-                        <div style={{ fontSize: '15px', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
-                          {hoveredZone.dwell ? `${hoveredZone.dwell.toFixed(1)}m` : '0m'}
-                        </div>
-                      </div>
-
-                      <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned Team</div>
-                        <div style={{ fontSize: '12px', fontWeight: 600, color: '#e9d5ff', marginTop: '2px' }}>
-                          {hoveredZone.staff}
-                        </div>
-                      </div>
-
-                      <div style={{ marginBottom: '14px' }}>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Promotion</div>
-                        <div style={{ fontSize: '11px', color: 'var(--accent-emerald)', fontWeight: 500, marginTop: '2px', lineHeight: '1.3' }}>
-                          {hoveredZone.promo}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{ height: '300px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center', padding: '10px' }}>
-                      <div style={{ fontSize: '28px', marginBottom: '8px' }}>🖱</div>
-                      <p style={{ fontSize: '11px', lineHeight: '1.4' }}>Click or hover over any zone on the store layout to display dynamic coverage assistance details and conversion metrics.</p>
-                      {selectedJourneyVid && (
-                        <div style={{ marginTop: '16px', color: 'var(--accent-purple)', fontSize: '10px', fontWeight: 600 }}>
-                          * Customer Journey Trail ({selectedJourneyVid}) is drawn on the map.
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             )}
@@ -2551,6 +2541,21 @@ export default function DashboardPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-secondary)' }}>
                   <span>Trend: <strong style={{ color: aiHealth.trend === 'UPWARD' ? 'var(--accent-emerald)' : aiHealth.trend === 'DOWNWARD' ? 'var(--accent-rose)' : 'var(--accent-indigo)' }}>{aiHealth.trend}</strong></span>
                   <span>Confidence: <strong>{(aiHealth.confidence_score * 100).toFixed(0)}%</strong></span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.18)', padding: '10px', borderRadius: '8px', margin: '4px 0' }}>
+                  <div>
+                    <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Revenue Opportunity</div>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#fbbf24', marginTop: '2px' }}>
+                      ₹{(aiHealth.revenue_opportunity || 0).toLocaleString()} <span style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-secondary)' }}>Recoverable</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>AI Insight</div>
+                    <p style={{ fontSize: '10.5px', color: '#fff', margin: '2px 0 0 0', lineHeight: '1.4', fontWeight: 500 }}>
+                      {aiHealth.ai_insight}
+                    </p>
+                  </div>
                 </div>
                 
                 <p style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: '1.4', margin: '4px 0' }}>

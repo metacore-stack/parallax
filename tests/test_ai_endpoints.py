@@ -19,6 +19,8 @@ async def test_ai_health_score():
     assert "factors" in data
     assert isinstance(data["factors"], list)
     assert "confidence_score" in data
+    assert "revenue_opportunity" in data
+    assert "ai_insight" in data
     assert data["score"] >= 0 and data["score"] <= 100
 
 
@@ -122,3 +124,24 @@ async def test_ai_audit_logs():
     assert len(data["logs"]) > 0
     assert any(log["user_role"] == "VP Operations" for log in data["logs"])
     assert any(log["action"] == "COPILOT_CHAT_MESSAGE" for log in data["logs"])
+
+
+@pytest.mark.asyncio
+async def test_ai_zone_intelligence():
+    """Assert that GET /ai/zone-intelligence/{zone_id} returns detailed zone report."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/ai/zone-intelligence/SKINCARE?store_id=store_1")
+        
+    assert r.status_code == 200
+    data = r.json()
+    assert "zone_id" in data
+    assert "zone_name" in data
+    assert "visitors" in data
+    assert "dwell_minutes" in data
+    assert "conversion_pct" in data
+    assert "revenue" in data
+    assert "revenue_opportunity" in data
+    assert "ai_insight" in data
+    assert "suggested_action" in data
+    assert "evidence_package" in data
+

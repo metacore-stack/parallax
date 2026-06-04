@@ -394,6 +394,46 @@ async def get_health_score(store_id: str = "store_1", db: AsyncSession = Depends
     )
     evidence_pkg = _pack_evidence(raw_ev)
 
+    # Fetch metrics to calculate revenue leakage dynamically
+    from metrics import get_store_metrics
+    metrics = await get_store_metrics(store_id, db=db)
+
+    # 1. Queue Abandonment Loss
+    abandoned_count = round(metrics.unique_visitors * metrics.abandonment_rate)
+    queue_leakage = abandoned_count * metrics.avg_basket_value
+
+    # 2. Dead Shelf Zones
+    from anomalies import get_anomalies
+    anoms_response = await get_anomalies(store_id, db=db)
+    dead_zones = [an for an in anoms_response.active_anomalies if an.anomaly_type == "DEAD_ZONE"]
+    dead_leakage = len(dead_zones) * 3200.0
+
+    # 3. High Dwell Low Conversion Zones
+    from heatmap import get_heatmap
+    heatmap = await get_heatmap(store_id, db=db)
+    dwell_leakage = 0.0
+    for zone in heatmap.zones:
+        if zone.zone_id != "BILLING" and zone.visits > 0:
+            conv_pct = zone.conversions / zone.visits
+            if conv_pct < 0.25 and zone.avg_dwell_minutes >= 1.5:
+                estimated_lost_visitors = int(zone.visits * (0.30 - conv_pct))
+                if estimated_lost_visitors > 0:
+                    dwell_leakage += estimated_lost_visitors * metrics.avg_basket_value
+
+    # 4. Exit Without Purchase
+    exit_loss = max(1, int(metrics.unique_visitors * 0.15)) * metrics.avg_basket_value
+
+    # 5. Billing Delays
+    delay_loss = max(0, int(metrics.unique_visitors * 0.05)) * metrics.avg_basket_value
+
+    # 6. Underperforming Zones
+    z_loss = max(1, int(metrics.unique_visitors * 0.04)) * metrics.avg_basket_value
+
+    total_leakage_daily = queue_leakage + dead_leakage + dwell_leakage + exit_loss + delay_loss + z_loss
+    recoverable_revenue = total_leakage_daily * 0.65
+    
+    ai_insight_txt = f"Improving checkout efficiency and reducing skincare conversion leakage could recover approximately ₹{recoverable_revenue:,.0f} in revenue."
+
     return StoreHealthResponse(
         score=score,
         classification=classification,
@@ -405,6 +445,8 @@ async def get_health_score(store_id: str = "store_1", db: AsyncSession = Depends
         camera_health=cam_health,
         trend=trend,
         confidence_score=0.97,
+        revenue_opportunity=round(recoverable_revenue, 2),
+        ai_insight=ai_insight_txt,
         ai_explanation=explain_txt,
         factors=factors,
         evidence_package=evidence_pkg,
@@ -1771,6 +1813,7 @@ async def get_zone_intelligence(
         dwell_minutes=round(dwell_minutes, 1),
         conversion_pct=round(conv_rate * 100, 1),
         revenue=round(revenue, 2),
+        revenue_opportunity=round(monthly_opportunity, 2),
         ai_insight=raw_ev.get("ai_insight", ""),
         business_impact=f"Potential monthly revenue opportunity: ₹{monthly_opportunity:,.0f}",
         suggested_action=raw_ev.get("suggested_action", ""),
