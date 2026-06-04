@@ -1,4 +1,4 @@
-const getBackend = () => process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'http://api:8000';
+const getBackend = () => process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'https://visionretail-iq.onrender.com';
 
 export async function GET(request) {
   const BACKEND = getBackend();
