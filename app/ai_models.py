@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Union, Dict, Any
 
 class ChatRequest(BaseModel):
     message: str
@@ -8,6 +8,52 @@ class ChatRequest(BaseModel):
 class QueryRequest(BaseModel):
     query: str
     role: str = "Store Manager"
+
+
+# ---------------------------------------------------------------------------
+# Evidence & Traceability Models
+# ---------------------------------------------------------------------------
+
+class EvidenceMetric(BaseModel):
+    """A single supporting metric with its current value and delta change."""
+    metric: str
+    value: Union[float, int, str]
+    change: Optional[str] = None  # e.g. "+300%", "-7.2%", "—"
+
+class ConfidenceScore(BaseModel):
+    """5-factor weighted confidence score for any AI output."""
+    score: float                       # 0.0–1.0
+    level: str                         # "HIGH" | "MEDIUM" | "LOW"
+    data_volume: float = 0.0
+    data_freshness: float = 0.0
+    historical_consistency: float = 0.0
+    model_certainty: float = 0.0
+    signal_strength: float = 0.0
+
+class DataProvenance(BaseModel):
+    """Audit trail — exactly which data went into producing this output."""
+    stores: List[str]
+    events_analyzed: int
+    sessions_analyzed: int
+    transactions_analyzed: int = 0
+    time_window: str = "Last 60 Minutes"
+
+class EvidencePackage(BaseModel):
+    """
+    Complete evidence envelope attached to every AI output.
+    Enables full traceability: conclusion → evidence → reasoning → source.
+    """
+    evidence: List[EvidenceMetric]
+    reasoning_chain: List[str]
+    source_data: DataProvenance
+    confidence: ConfidenceScore
+    estimated_revenue_impact: float = 0.0
+    business_impact_severity: str = "MEDIUM"  # "HIGH" | "MEDIUM" | "LOW"
+
+
+# ---------------------------------------------------------------------------
+# AI Copilot
+# ---------------------------------------------------------------------------
 
 class AICopilotResponse(BaseModel):
     answer: str
@@ -18,6 +64,12 @@ class AICopilotResponse(BaseModel):
     revenue_impact: float
     suggestions: List[str]
     data_sources: List[str]
+    evidence_package: Optional[EvidencePackage] = None
+
+
+# ---------------------------------------------------------------------------
+# Revenue Opportunities
+# ---------------------------------------------------------------------------
 
 class RevenueOpportunity(BaseModel):
     factor: str
@@ -30,11 +82,23 @@ class RevenueResponse(BaseModel):
     opportunities: List[RevenueOpportunity]
     confidence_score: float
 
+
+# ---------------------------------------------------------------------------
+# Queue Forecast
+# ---------------------------------------------------------------------------
+
 class QueueForecastResponse(BaseModel):
     prediction_15m: int
     prediction_30m: int
     prediction_60m: int
     confidence_score: float
+    forecast_drivers: List[str] = []
+    evidence_package: Optional[EvidencePackage] = None
+
+
+# ---------------------------------------------------------------------------
+# Root Cause Analysis
+# ---------------------------------------------------------------------------
 
 class RCADiagnosis(BaseModel):
     anomaly_id: str
@@ -46,6 +110,11 @@ class RCADiagnosis(BaseModel):
 class RCAResponse(BaseModel):
     diagnoses: List[RCADiagnosis]
     aggregate_confidence: float
+
+
+# ---------------------------------------------------------------------------
+# Store Health
+# ---------------------------------------------------------------------------
 
 class StoreHealthResponse(BaseModel):
     score: int
@@ -60,6 +129,12 @@ class StoreHealthResponse(BaseModel):
     confidence_score: float
     ai_explanation: str
     factors: List[str]
+    evidence_package: Optional[EvidencePackage] = None
+
+
+# ---------------------------------------------------------------------------
+# Benchmark
+# ---------------------------------------------------------------------------
 
 class BenchmarkMetric(BaseModel):
     store_id: str
@@ -74,6 +149,11 @@ class BenchmarkResponse(BaseModel):
     benchmarks: List[BenchmarkMetric]
     ai_explanation: str = ""
 
+
+# ---------------------------------------------------------------------------
+# Conversion Predictions
+# ---------------------------------------------------------------------------
+
 class PredictionMetric(BaseModel):
     metric_name: str
     current_value: float
@@ -86,6 +166,11 @@ class PredictionsResponse(BaseModel):
     date: str
     predictions: List[PredictionMetric]
 
+
+# ---------------------------------------------------------------------------
+# Audit Logs
+# ---------------------------------------------------------------------------
+
 class AuditLogItem(BaseModel):
     id: int
     timestamp: str
@@ -97,12 +182,22 @@ class AuditLogItem(BaseModel):
 class AuditLogsResponse(BaseModel):
     logs: List[AuditLogItem]
 
+
+# ---------------------------------------------------------------------------
+# Re-ID Diagnostics
+# ---------------------------------------------------------------------------
+
 class ReidDiagnosticsResponse(BaseModel):
     total_ingested: int
     duplicates_suppressed: int
     reentries_converted: int
     cross_camera_matches: int
     average_confidence: float
+
+
+# ---------------------------------------------------------------------------
+# Daily Summary
+# ---------------------------------------------------------------------------
 
 class DailySummaryResponse(BaseModel):
     summary: str
@@ -115,6 +210,12 @@ class DailySummaryResponse(BaseModel):
     recommended_action: str
     confidence_score: float
     data_sources: List[str]
+    evidence_package: Optional[EvidencePackage] = None
+
+
+# ---------------------------------------------------------------------------
+# Journey Replay
+# ---------------------------------------------------------------------------
 
 class JourneyStep(BaseModel):
     timestamp: str
@@ -131,6 +232,11 @@ class JourneyReplayResponse(BaseModel):
     duration_seconds: int
     ai_character_profile: str
 
+
+# ---------------------------------------------------------------------------
+# Store Rankings
+# ---------------------------------------------------------------------------
+
 class StoreRankItem(BaseModel):
     store_id: str
     store_name: str
@@ -141,6 +247,11 @@ class StoreRankItem(BaseModel):
 class StoreRankingsResponse(BaseModel):
     rankings: List[StoreRankItem]
 
+
+# ---------------------------------------------------------------------------
+# Command Center
+# ---------------------------------------------------------------------------
+
 class CommandCenterInsight(BaseModel):
     insight_type: str  # "REVENUE" | "CONVERSION" | "QUEUE" | "RISK"
     title: str
@@ -148,6 +259,7 @@ class CommandCenterInsight(BaseModel):
     confidence_score: float
     business_impact: str
     recommended_action: str
+    evidence_package: Optional[EvidencePackage] = None
 
 class CommandCenterResponse(BaseModel):
     store_id: str
@@ -156,6 +268,11 @@ class CommandCenterResponse(BaseModel):
     conversion_summary: str
     queue_summary: str
     insights: List[CommandCenterInsight]
+
+
+# ---------------------------------------------------------------------------
+# Revenue Leakage
+# ---------------------------------------------------------------------------
 
 class LeakageItem(BaseModel):
     issue_name: str
@@ -170,6 +287,7 @@ class LeakageItem(BaseModel):
     business_impact: str
     recommended_action: str
     confidence_score: float
+    evidence_package: Optional[EvidencePackage] = None
 
 class RevenueLeakageResponse(BaseModel):
     store_id: str
@@ -181,6 +299,11 @@ class RevenueLeakageResponse(BaseModel):
     confidence: float
     data_sources: List[str]
 
+
+# ---------------------------------------------------------------------------
+# Explain This
+# ---------------------------------------------------------------------------
+
 class ExplainResponse(BaseModel):
     metric_name: str
     answer: str
@@ -188,6 +311,13 @@ class ExplainResponse(BaseModel):
     revenue_impact: float
     confidence_score: float
     data_sources: List[str]
+    evidence_package: Optional[EvidencePackage] = None
+    reasoning_chain: List[str] = []
+
+
+# ---------------------------------------------------------------------------
+# Decision Timeline
+# ---------------------------------------------------------------------------
 
 class TimelineEvent(BaseModel):
     timestamp_label: str
@@ -196,11 +326,17 @@ class TimelineEvent(BaseModel):
     impacted_metrics: str
     confidence: float
     revenue_impact: float
+    evidence_package: Optional[EvidencePackage] = None
 
 class TimelineResponse(BaseModel):
     store_id: str
     events: List[TimelineEvent]
     confidence: float
+
+
+# ---------------------------------------------------------------------------
+# Action Center
+# ---------------------------------------------------------------------------
 
 class ActionCenterItem(BaseModel):
     priority: str
@@ -212,7 +348,26 @@ class ActionCenterItem(BaseModel):
     urgency: str
     evidence: List[str]
     data_sources: List[str]
+    evidence_package: Optional[EvidencePackage] = None
 
 class ActionCenterResponse(BaseModel):
     store_id: str
     recommendations: List[ActionCenterItem]
+
+
+# ---------------------------------------------------------------------------
+# Zone Intelligence (Digital Twin click)
+# ---------------------------------------------------------------------------
+
+class ZoneIntelligenceResponse(BaseModel):
+    """Full AI evidence card returned when clicking a zone in the Digital Twin."""
+    zone_id: str
+    zone_name: str
+    visitors: int
+    dwell_minutes: float
+    conversion_pct: float
+    revenue: float
+    ai_insight: str
+    business_impact: str
+    suggested_action: str
+    evidence_package: EvidencePackage
