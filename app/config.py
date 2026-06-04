@@ -1,13 +1,14 @@
+import os
 from pydantic_settings import BaseSettings
 from typing import List
 
 
 class Settings(BaseSettings):
-    database_url: str = "sqlite+aiosqlite:////app/data/store_intelligence.db"
-    redis_url: str = "redis://localhost:6379"
-    cors_origins: str = "http://localhost:3000"
-    app_version: str = "1.0.0"
-    log_level: str = "INFO"
+    database_url: str = os.getenv("DATABASE_URL", "sqlite+aiosqlite:////app/data/store_intelligence.db")
+    redis_url: str = os.getenv("REDIS_URL", "redis://localhost:6379")
+    cors_origins: str = os.getenv("CORS_ORIGINS", "http://localhost:3000")
+    app_version: str = os.getenv("APP_VERSION", "1.0.0")
+    log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
     @property
     def cors_origins_list(self) -> List[str]:
