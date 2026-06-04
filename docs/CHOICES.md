@@ -2,6 +2,18 @@
 
 This document logs the critical architectural decisions, engineering trade-offs, and design selections made during the implementation of VisionRetail IQ. Each log details the alternatives considered, the choices made, the underlying technical rationale, and the Claude AI suggestions where we aligned or explicitly disagreed.
 
+## Executive Summary: Engineering & AI Decisions
+
+| Category | AI Suggestion Considered | Final Engineering Decision | Core Rationale / Trade-off Accepted |
+| :--- | :--- | :--- | :--- |
+| **Detection Model** | Use heavy models (YOLOv8m/ViT) for max precision. | **YOLOv8n (Nano)** | Guarantees high-FPS real-time processing on edge CPU hardware; prioritizes recall over max precision. |
+| **Tracking Model** | DeepSORT for appearance-based tracking. | **ByteTrack** | Extremely fast spatial heuristic tracking; maintains IDs during partial occlusions without GPU cost. |
+| **Event Schema** | Post-hoc batching of `ZONE` events upon exit. | **Real-Time Streaming (30s intervals)** | Enables live Digital Twin updates; prevents data loss on stream truncation. |
+| **API Architecture** | Monolithic REST polling architecture. | **Event-Driven Asynchronous Pipeline** | Decouples CV processing from business logic; uses JSONL event streams to prevent frame dropping. |
+| **Database** | PostgreSQL for enterprise scalability. | **SQLite + Async SQLAlchemy** | Zero-configuration file-based persistence perfectly suited for single-store edge deployments. |
+| **Caching** | Redis for all state, including queue depth. | **Redis (Live Occupancy Only)** | Sub-millisecond latency for live dashboards; queue state is strictly written to SQLite for auditability. |
+| **AI Overrides** | Use Facial Recognition for customer Re-ID. | **Bounding-Box Height Signature** | Strict privacy compliance (no biometric data collected); effective for short-window (30m) re-entry matching. |
+
 
 ## Decision 1: Object Detection & Tracking Pipeline
 

@@ -130,3 +130,35 @@ The system is built to measure operational impact in real time. Rather than disp
    * *Mitigation*: The Re-ID module averages the height vector over the first 30 frames at the entry tripwire to establish a stable reference value.
 3. **Shared Track Overlaps**: If two shoppers walk extremely close together, ByteTrack may group them into a single track.
    * *Mitigation*: Virtual tripwire logic tracks centroid crossing acceleration vectors to segment split-track events.
+
+## 7. AI-Assisted Decisions
+
+During the development of VisionRetail IQ, we evaluated several AI-driven architecture suggestions before arriving at the final engineering decisions. This section documents those evaluations, our final choices, and the associated trade-offs.
+
+### AI Suggestions Considered vs. Final Engineering Decisions
+
+1. **Computer Vision Model Selection:**
+   * *Suggestion Considered:* Use heavy, state-of-the-art transformer models (like ViT or DETR) for maximum detection accuracy.
+   * *Final Decision:* **Why YOLO?** We chose YOLOv8n (Nano) because physical retail environments require high-FPS processing on edge or standard server hardware. YOLOv8n provides an optimal balance of speed and acceptable accuracy, essential for processing multiple RTSP streams simultaneously without extreme GPU overhead.
+   
+2. **Object Tracking Algorithm:**
+   * *Suggestion Considered:* DeepSORT for robust tracking with deep visual features.
+   * *Final Decision:* **Why ByteTrack?** ByteTrack was selected because it leverages both high and low-confidence detection boxes to maintain track stability, significantly reducing ID switches during partial occlusions (e.g., when a person walks behind a shelf). It is computationally lighter than DeepSORT since it relies on spatial heuristics rather than heavy deep embeddings for frame-to-frame matching.
+
+3. **Primary Database Choice:**
+   * *Suggestion Considered:* PostgreSQL or TimescaleDB for robust, scalable time-series data storage.
+   * *Final Decision:* **Why SQLite?** For a localized, single-store edge deployment model, SQLite provides zero-configuration, file-based persistence that drastically simplifies deployment and reduces resource footprint. It is perfectly capable of handling the ingestion rates of a single retail location.
+   
+4. **Caching and State Management:**
+   * *Suggestion Considered:* In-memory Python dictionaries or Memcached.
+   * *Final Decision:* **Why Redis?** Redis was chosen for maintaining active session states (e.g., occupancy cache, active tracks) because of its sub-millisecond latency and robust data structures (Pub/Sub, Sets, TTL). It allows the backend to remain stateless, enabling seamless scaling and rapid failovers if the API server needs to restart.
+   
+5. **System Architecture Paradigm:**
+   * *Suggestion Considered:* Polling-based REST monolithic architecture.
+   * *Final Decision:* **Why Event-Driven Architecture?** An event-driven architecture (using JSONL streams and pub/sub) decouples the intensive computer vision pipeline from the business logic layer. The detection engine acts purely as an event producer (ENTRY, EXIT, ZONE), allowing the analytics layer to consume these events asynchronously. This prevents video frame drops when the database or API experiences latency spikes.
+
+### Trade-offs Accepted
+
+* **SQLite Concurrency Limits vs. Simplicity:** By choosing SQLite, we accepted potential write-lock bottlenecks under extreme concurrency. We mitigate this via batch writing and using Redis for high-frequency state updates, prioritizing deployment simplicity over massive horizontal scalability at the database level.
+* **Tracking Accuracy vs. Edge Feasibility:** ByteTrack lacks robust appearance features compared to Re-ID networks like DeepSORT. We accepted a slightly higher rate of ID switching over long distances to ensure the tracking pipeline can run in real-time on edge devices.
+* **YOLOv8 Nano vs. Larger Models:** We sacrificed a few percentage points in mAP (mean Average Precision) by using the Nano variant, accepting that some distant or heavily occluded shoppers might be missed, in order to guarantee multi-stream processing capabilities without requiring enterprise-grade GPUs.
