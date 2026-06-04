@@ -117,18 +117,20 @@ class EvidenceBuilder:
     Build structured evidence packages for any AI output.
 
     Usage:
-        builder = EvidenceBuilder(store_id="STORE_BLR_002", ctx=ctx)
+        builder = EvidenceBuilder(store_id="store_1", ctx=ctx)
         pkg = builder.for_queue_spike(queue_depth=8, baseline_queue=2)
     """
 
-    STORE_NAMES = {
-        "STORE_BLR_002": "Store 1 (Brigade Bangalore)",
-        "STORE_MUM_001": "Store 2 (Colaba Mumbai)",
-    }
-
     def __init__(self, store_id: str, ctx: Dict[str, Any]):
         self.store_id = store_id
-        self.store_name = self.STORE_NAMES.get(store_id, store_id)
+        
+        from config import STORE_METADATA
+        meta = STORE_METADATA.get(store_id, {})
+        if meta:
+            self.store_name = f"{meta.get('store_name')} ({meta.get('store_location')})"
+        else:
+            self.store_name = store_id
+            
         self.ctx = ctx
         self._events_analyzed = ctx.get("events_count", 842)
         self._sessions_analyzed = ctx.get("unique_visitors", 127)
