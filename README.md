@@ -28,30 +28,145 @@
 
 ## 📁 System Architecture
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Cam as CCTV Cameras
+    participant Pipe as Pipeline (detect.py)
+    participant API as FastAPI Ingestion & API Router
+    participant DB as SQLite DB & Redis Cache
+    participant UI as Next.js Dashboard UI
+
+    Cam->>Pipe: Raw Video Frames (15fps)
+    Note over Pipe: YOLOv8n Bounding Box Extraction
+    Note over Pipe: ByteTrack Multi-Object Tracking
+    Note over Pipe: Torso HSV Staff Uniform Check
+    Note over Pipe: Height-Signature Re-ID check
+    Pipe->>API: POST /api/events/ingest (Event Batches)
+    API->>DB: Write Events (Async SQLAlchemy) & Update Redis Cache
+    loop Live Polling (5s / 15s)
+        UI->>API: GET /metrics, /funnel, /heatmap, /health-score, /action-center
+        API->>DB: Query historical data & active occupancy cache
+        API->>API: Process Evidence & Confidence Scores
+        API-->>UI: Structured Response Payload
+    end
+    UI->>UI: Render Digital Twin Heatmap, Radar, & Impact Tracker
 ```
-CCTV Cam Feeds (Entry, Floor, Billing)
-    │
-    ▼
-pipeline/detect.py  ──────► Runs YOLOv8 + ByteTrack
-    │                       Extracts HSV torso crops to classify staff
-    │                       Calculates Y-crossing tripwires for entries/exits
-    │                       Checks temporal BB height signatures for Re-ID
-    ▼
-events_output.jsonl ──────► Validated JSONL schema flushes (idempotent UUIDs)
-    │
-    ▼
-POST /events/ingest ──────► FastAPI gateway writes to SQLite (aiosqlite)
-    │                       Maintains active occupancy caches in Redis
-    │
-    ├── GET /stores/{id}/metrics   ──────► Live KPIs
-    ├── GET /stores/{id}/funnel    ──────► Conversion funnel (excludes staff)
-    ├── GET /stores/{id}/heatmap   ──────► Dynamic zone frequencies
-    ├── GET /stores/{id}/anomalies ──────► Queue spike / conversion drop warnings
-    └── GET /health                ──────► Observability (CCTV FPS & stale status)
-    │
-    ▼
-Next.js Client Dashboard    ──────► Polls frontend API proxy routes (5s/15s)
+
+## 🛢 Database Design
+
+```mermaid
+erDiagram
+    visitors ||--o{ sessions : "has"
+    visitors ||--o{ transactions : "makes"
+    sessions ||--o{ events : "generates"
+    sessions ||--o{ anomalies : "triggers"
+    sessions ||--o{ forecasts : "informs"
+    sessions ||--o{ zone_analytics : "populates"
+    anomalies ||--o{ ai_insights : "creates"
+    anomalies ||--o{ revenue_leakage : "calculates"
+    audit_logs ||--o{ ai_insights : "tracks"
+
+    visitors {
+        string visitor_id PK
+        datetime first_seen
+        datetime last_seen
+        float height_signature
+    }
+    sessions {
+        string session_id PK
+        string visitor_id FK
+        datetime start_time
+        datetime end_time
+        int is_staff
+        float session_confidence
+    }
+    events {
+        string event_id PK
+        string session_id FK
+        string store_id
+        string camera_id
+        string event_type
+        datetime timestamp
+        string zone_id
+        int dwell_ms
+        float confidence
+        string metadata
+    }
+    transactions {
+        string transaction_id PK
+        string visitor_id FK
+        string store_id
+        float amount
+        datetime timestamp
+        string items_list
+    }
+    anomalies {
+        string anomaly_id PK
+        string store_id
+        string anomaly_type
+        string severity
+        datetime detected_at
+        string zone_id
+        string description
+    }
+    revenue_leakage {
+        string leakage_id PK
+        string anomaly_id FK
+        float estimated_loss
+        float monthly_impact
+        string category
+    }
+    forecasts {
+        string forecast_id PK
+        string store_id
+        datetime generated_at
+        float arrival_rate
+        int predicted_queue_depth
+        float confidence
+    }
+    zone_analytics {
+        string record_id PK
+        string store_id
+        string zone_id
+        int total_visits
+        int total_conversions
+        float avg_dwell_minutes
+        float revenue_influence
+    }
+    ai_insights {
+        string insight_id PK
+        string store_id
+        string category
+        string title
+        string summary
+        float confidence_score
+        string reasoning
+    }
+    audit_logs {
+        string log_id PK
+        datetime timestamp
+        string user_role
+        string action
+        string details
+    }
 ```
+
+
+## Event-Driven System Design
+
+```
+  [Edge Vision Pipeline] ──► [FastAPI Gateway] ──► [Redis Live Cache]
+                                    │
+                                    ▼
+                             [SQLite Database]
+```
+
+To support a live user interface, the system employs an event-driven design:
+* **Event Producers**: The edge video pipelines output JSONL files and POST batches to the API.
+* **FastAPI Gateway**: Processes batches asynchronously and writes to the SQLite database.
+* **Redis Caching**: Caches active visitor counts and spatial coordinates. This allows the Next.js dashboard to display live positions instantly without querying the relational database for coordinates.
+* **Analytics Workers**: The API router acts as a query engine, running SQL queries to calculate metrics and update dashboard cards at 5-second and 15-second intervals.
 
 ## 🎯 Purplle Tech Challenge Alignment
 
